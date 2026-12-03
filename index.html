@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#050816" />
+    <title>せかいぞ モバイル簡易プレビュー＆編集スタジオ</title>
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- 固定ヘッダー -->
+      <header class="app-header">
+        <div class="header-top-row">
+          <div class="brand-group">
+            <span class="brand-title">せかいぞ Preview</span>
+            <button type="button" id="btn-episode" class="btn-header-pill">
+              未読込
+            </button>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="btn-open-json-modal" class="btn-header-ghost" title="JSON確認">
+              JSON
+            </button>
+            <button type="button" id="btn-save" class="btn-header-save" disabled>
+              保存
+            </button>
+            <button type="button" id="btn-drive-settings" class="btn-header-pill">
+              接続設定
+            </button>
+          </div>
+        </div>
+
+        <nav id="mode-tabs" class="mode-tabs" aria-label="表示モード切替">
+          <button type="button" class="mode-tab is-active" data-mode="main">本編 16:9</button>
+          <button type="button" class="mode-tab" data-mode="short1" disabled>Short 1</button>
+          <button type="button" class="mode-tab" data-mode="short2" disabled>Short 2</button>
+          <button type="button" class="mode-tab" data-mode="short3" disabled>Short 3</button>
+          <button type="button" class="mode-tab" data-mode="thumb">サムネ</button>
+        </nav>
+      </header>
+
+      <!-- メインコンテンツ -->
+      <main class="app-main">
+        <!-- 簡易レンダリングステージ -->
+        <section id="stage-wrapper" class="stage-wrapper">
+          <div class="stage-toolbar">
+            <span class="stage-label">簡易プレビュー</span>
+            <button type="button" id="btn-toggle-stage" class="btn-chip">
+              プレビュー畳む
+            </button>
+          </div>
+          <div id="stage-mount" class="stage-mount is-main-mode"></div>
+        </section>
+
+        <!-- 音声試聴＆シーン移動バー -->
+        <section id="control-dock" class="control-dock">
+          <div class="audio-bar">
+            <button type="button" id="btn-play-voice" class="btn-audio-main" disabled>
+              ▶ セリフ再生
+            </button>
+            <button type="button" id="btn-play-se" class="btn-audio-se" disabled>
+              🔊 SE
+            </button>
+            <span id="voice-time-label" class="voice-time-label">JSON尺: 0.0s</span>
+          </div>
+
+          <div class="scene-nav-bar">
+            <button type="button" id="btn-prev-scene" class="btn-nav-step" disabled>
+              ◀ 前へ
+            </button>
+            <button type="button" id="btn-scene-jump" class="btn-nav-jump" disabled>
+              0 / 0
+            </button>
+            <button type="button" id="btn-next-scene" class="btn-nav-step" disabled>
+              次へ ▶
+            </button>
+          </div>
+        </section>
+
+        <!-- 編集パネル -->
+        <section class="editor-section">
+          <nav id="editor-tabs" class="editor-tabs" aria-label="編集項目タブ">
+            <button type="button" class="editor-tab is-active" data-tab="basic">基本・セリフ</button>
+            <button type="button" class="editor-tab" data-tab="visual">画像・音声</button>
+            <button type="button" class="editor-tab" data-tab="diagram">図解</button>
+            <button type="button" class="editor-tab" data-tab="ops">操作</button>
+          </nav>
+          <div id="editor-mount" class="editor-mount"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- モーダル1: Google Drive 接続設定 / ローカル読込 -->
+    <div id="modal-connect" class="modal-backdrop is-hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>Google ドライブ接続・読込設定</h2>
+          <button type="button" class="btn-modal-close" data-close-modal>×</button>
+        </div>
+        <div class="modal-body">
+          <div id="connect-status-text" class="connect-status is-off">
+            ステータス: 未接続
+          </div>
+
+          <div class="form-field">
+            <label for="input-client-id">Google OAuth クライアントID</label>
+            <input
+              id="input-client-id"
+              type="text"
+              placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com"
+            />
+          </div>
+          <div class="form-field">
+            <label for="input-root-folder">Googleドライブ <code>public</code> フォルダのURLまたはID</label>
+            <input
+              id="input-root-folder"
+              type="text"
+              placeholder="https://drive.google.com/drive/folders/..."
+            />
+          </div>
+
+          <div class="modal-btn-stack">
+            <button type="button" id="btn-drive-auth" class="btn-primary-full">
+              Googleにログインして接続
+            </button>
+            <button type="button" id="btn-drive-signout" class="btn-secondary-full is-hidden">
+              ログアウト
+            </button>
+          </div>
+
+          <hr class="modal-divider" />
+
+          <div class="modal-sub-title">Drive設定前のお試し・ローカル編集モード</div>
+          <div class="modal-btn-stack">
+            <button type="button" id="btn-load-sample" class="btn-secondary-full">
+              サンプルJSON（#001）を読み込む
+            </button>
+            <label class="btn-file-label">
+              スマホ内の *_video.json / .json.txt を選択
+              <input id="input-local-json" type="file" accept=".json,.txt,application/json,text/plain" class="is-hidden" />
+            </label>
+            <label class="btn-file-label">
+              スマホ内の *_post.json（サムネ用）を追加選択
+              <input id="input-local-post-json" type="file" accept=".json,.txt,application/json,text/plain" class="is-hidden" />
+            </label>
+          </div>
+          <p class="modal-hint">
+            ※初回セットアップ手順はリポジトリ内の <code>mobile-preview/SETUP.md</code> を参照してください。
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- モーダル2: エピソード選択 -->
+    <div id="modal-episodes" class="modal-backdrop is-hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>エピソード選択（projects/）</h2>
+          <button type="button" class="btn-modal-close" data-close-modal>×</button>
+        </div>
+        <div class="modal-body">
+          <div id="episode-list-mount" class="list-pick-stack"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- モーダル3: シーン一覧ジャンプ -->
+    <div id="modal-scene-jump" class="modal-backdrop is-hidden" role="dialog" aria-modal="true">
+      <div class="modal-card modal-tall">
+        <div class="modal-header">
+          <h2>シーン一覧ジャンプ</h2>
+          <button type="button" class="btn-modal-close" data-close-modal>×</button>
+        </div>
+        <div class="modal-body">
+          <div class="jump-controls">
+            <input id="jump-search-input" type="search" placeholder="セリフ・トピック・IDで検索" />
+            <div class="jump-filter-row">
+              <select id="jump-section-filter">
+                <option value="">すべての幕</option>
+                <option value="Act1_Intro">ACT 01（導入）</option>
+                <option value="Act2_Background">ACT 02（背景）</option>
+                <option value="Act3_Core">ACT 03（核心）</option>
+                <option value="Act4_Conclusion">ACT 04（結論）</option>
+              </select>
+              <label class="toggle-chip">
+                <input type="checkbox" id="jump-diagram-only" />
+                <span>図解ありのみ</span>
+              </label>
+            </div>
+          </div>
+          <div id="jump-list-mount" class="jump-list-mount"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- モーダル4: ドライブ内アセットピッカー -->
+    <div id="modal-asset-picker" class="modal-backdrop is-hidden" role="dialog" aria-modal="true">
+      <div class="modal-card modal-tall">
+        <div class="modal-header">
+          <h2>ドライブからファイル選択</h2>
+          <button type="button" class="btn-modal-close" data-close-modal>×</button>
+        </div>
+        <div class="modal-body">
+          <div class="jump-controls">
+            <input id="asset-search-input" type="search" placeholder="ファイル名で絞り込み" />
+          </div>
+          <div id="asset-list-mount" class="list-pick-stack"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- モーダル5: 動画全体設定 -->
+    <div id="modal-video-settings" class="modal-backdrop is-hidden" role="dialog" aria-modal="true">
+      <div class="modal-card modal-tall">
+        <div class="modal-header">
+          <h2>動画全体設定</h2>
+          <button type="button" class="btn-modal-close" data-close-modal>×</button>
+        </div>
+        <div class="modal-body" id="video-settings-mount"></div>
+      </div>
+    </div>
+
+    <!-- モーダル6: JSON確認・バックアップDL -->
+    <div id="modal-json-preview" class="modal-backdrop is-hidden" role="dialog" aria-modal="true">
+      <div class="modal-card modal-tall">
+        <div class="modal-header">
+          <h2>JSON確認・バックアップ</h2>
+          <button type="button" class="btn-modal-close" data-close-modal>×</button>
+        </div>
+        <div class="modal-body">
+          <div id="json-target-tabs" class="json-target-tabs">
+            <button type="button" class="mode-tab is-active" data-json-target="video">video.json</button>
+            <button type="button" class="mode-tab" data-json-target="post">post.json</button>
+          </div>
+          <div class="modal-btn-stack" style="margin-bottom: 10px;">
+            <button type="button" id="btn-download-json" class="btn-primary-full">
+              JSONファイルをダウンロード（バックアップ）
+            </button>
+          </div>
+          <textarea id="json-preview-text" class="code-textarea" rows="16" readonly></textarea>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
