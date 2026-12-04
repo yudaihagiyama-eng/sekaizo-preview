@@ -580,63 +580,86 @@ body {
   word-break: break-all;
 }
 
-/* 吹き出し（コメント欄・横幅100%最大表示） */
+/* ========== 吹き出し＋両端縮小キャラ行 ========== */
+.stage-dialogue-row {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: grid;
+  align-items: end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.stage-dialogue-row.is-main {
+  grid-template-columns: 58px minmax(0, 1fr) 58px;
+}
+
+.stage-dialogue-row.is-short {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
 .stage-balloon-wrap {
   position: relative;
   z-index: 2;
   width: 100%;
-  margin-top: 8px;
+  min-width: 0;
+  margin-top: 10px;
 }
 
 .stage-balloon {
   position: relative;
   border: 1.5px solid;
   border-radius: 12px;
-  padding: 14px 12px 10px;
+  padding: 12px 8px 8px;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
 }
 
 .stage-balloon-speaker {
   position: absolute;
-  top: -12px;
-  left: 12px;
-  font-size: 12px;
+  top: -11px;
+  left: 10px;
+  font-size: 11px;
   font-weight: 900;
   color: #fff;
-  padding: 2px 12px;
+  padding: 1px 10px;
   border-radius: 999px;
   border: 1.5px solid;
 }
 
 .stage-balloon.side-right .stage-balloon-speaker {
   left: auto;
-  right: 12px;
+  right: 10px;
 }
 
 .stage-balloon-lines {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   text-align: center;
 }
 
 .stage-balloon-line {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 800;
-  line-height: 1.42;
+  line-height: 1.38;
   color: #fff;
   word-break: break-word;
 }
 
 .stage-balloon.is-compact .stage-balloon-line {
-  font-size: 14px;
-  line-height: 1.38;
+  font-size: 13px;
+  line-height: 1.36;
 }
 
 .hl-text {
   color: #ff5252;
   font-weight: 900;
-  -webkit-text-stroke: 3px #ffffff;
+  -webkit-text-stroke: 2.5px #ffffff;
   paint-order: stroke fill;
 }
 
@@ -703,111 +726,37 @@ body {
   text-overflow: ellipsis;
 }
 
-/* ========== プレビュー直下：キャラクター画像ドック ========== */
-.stage-char-dock {
+/* ========== コメント欄両端：縮小キャラクター ========== */
+.stage-mini-char {
   width: 100%;
-}
-
-.stage-char-dock.is-main-chars {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.stage-char-dock.is-short-char {
   display: flex;
   flex-direction: column;
-}
-
-.stage-char-card {
-  background: #0a1124;
-  border: 1.5px solid rgba(148, 163, 184, 0.28);
-  border-radius: 10px;
-  padding: 7px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.stage-char-card.is-speaking {
-  border-color: var(--char-accent, #fbbf24);
-  box-shadow: 0 0 12px rgba(251, 191, 36, 0.24);
-  background: linear-gradient(180deg, rgba(30, 41, 59, 0.85) 0%, #0a1124 100%);
-}
-
-.stage-char-card.is-listening {
-  opacity: 0.88;
-}
-
-.stage-char-card-head {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+  gap: 2px;
+  background: rgba(10, 17, 36, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  padding: 3px 2px;
 }
 
-.stage-char-role-tag {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--text-muted);
+.stage-mini-char.is-speaking {
+  border-color: var(--char-accent, #fbbf24);
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.28);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.9) 0%, #0a1124 100%);
 }
 
-.stage-char-speaking-badge {
-  font-size: 10px;
-  font-weight: 900;
-  color: #050816;
-  background: #fde047;
-  padding: 1px 7px;
-  border-radius: 999px;
+.stage-mini-char.is-listening {
+  opacity: 0.78;
 }
 
-.stage-char-wait-badge {
-  font-size: 10px;
-  font-weight: 700;
-  color: #94a3b8;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  padding: 1px 7px;
-  border-radius: 999px;
-}
-
-.stage-char-media {
+.stage-mini-char-media {
   position: relative;
   width: 100%;
-  height: 112px;
-  border-radius: 8px;
-  background: radial-gradient(circle at 50% 60%, rgba(56, 189, 248, 0.14) 0%, rgba(5, 8, 22, 0.9) 85%);
+  height: 66px;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-}
-
-.stage-char-dock.is-short-char .stage-char-card {
-  display: grid;
-  grid-template-columns: 104px 1fr;
-  grid-template-areas:
-    "media head"
-    "media meta";
-  column-gap: 10px;
-  align-items: center;
-}
-
-.stage-char-dock.is-short-char .stage-char-card-head {
-  grid-area: head;
-  align-self: end;
-}
-
-.stage-char-dock.is-short-char .stage-char-media {
-  grid-area: media;
-  height: 92px;
-}
-
-.stage-char-dock.is-short-char .stage-char-meta {
-  grid-area: meta;
-  align-self: start;
-  align-items: flex-start;
-  text-align: left;
 }
 
 .stage-char-img {
@@ -818,46 +767,44 @@ body {
 }
 
 .stage-char-fallback {
-  width: 88%;
-  height: 88%;
-  border-radius: 8px;
+  width: 92%;
+  height: 92%;
+  border-radius: 6px;
   border: 1.5px solid;
-  background: rgba(15, 23, 42, 0.85);
+  background: rgba(15, 23, 42, 0.9);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 4px;
+  padding: 2px;
 }
 
 .stage-char-fallback-name {
-  font-size: 13px;
+  font-size: 10px;
   font-weight: 900;
+  line-height: 1.1;
 }
 
 .stage-char-fallback-emo {
-  font-size: 11px;
+  font-size: 8px;
   color: var(--text-muted);
+  line-height: 1.1;
 }
 
-.stage-char-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.stage-mini-char-tag {
+  width: 100%;
   text-align: center;
-  gap: 1px;
-}
-
-.stage-char-name {
-  font-size: 13px;
-  font-weight: 900;
-}
-
-.stage-char-emo {
-  font-size: 11px;
+  font-size: 8.5px;
+  font-weight: 800;
   color: #cbd5e1;
-  word-break: break-word;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-mini-char.is-speaking .stage-mini-char-tag {
+  color: #fde047;
 }
 
 /* ========== 汎用8種図解スタイル（スマホ最大サイズ視認性最適化） ========== */

@@ -88,27 +88,27 @@ function resolveMainStageCharacters(videoData, sceneIndex) {
   };
 }
 
-function renderCharacterSlotHtml(charInfo, sideClass) {
+function renderMiniCharacterHtml(charInfo) {
   const theme = SPEAKER_THEMES[charInfo.speaker] ?? SPEAKER_THEMES.Noa;
   const spritePath = resolveCharacterSpritePath(charInfo.speaker, charInfo.emotion);
   const emotionJp = EMOTION_LABELS_JP[charInfo.emotion] ?? charInfo.emotion;
   const speakingClass = charInfo.isSpeaking ? "is-speaking" : "is-listening";
 
   return `
-    <div class="stage-char-slot ${sideClass} ${speakingClass}">
-      <div class="stage-char-emotion-pill" style="border-color:${theme.accentColor};background:${theme.badgeBg};">
-        ${escapeHtml(theme.displayName)}・${escapeHtml(charInfo.emotion)}
+    <div class="stage-mini-char ${speakingClass}" style="--char-accent:${escapeHtml(theme.accentColor)};">
+      <div class="stage-mini-char-media">
+        <img
+          class="stage-char-img is-hidden"
+          data-asset-path="${escapeHtml(spritePath)}"
+          data-asset-category="image"
+          alt="${escapeHtml(theme.displayName)}"
+        />
+        <div class="stage-char-fallback" data-asset-fallback-for="${escapeHtml(spritePath)}" style="border-color:${escapeHtml(theme.accentColor)};">
+          <div class="stage-char-fallback-name" style="color:${escapeHtml(theme.accentColor)};">${escapeHtml(theme.displayName)}</div>
+          <div class="stage-char-fallback-emo">${escapeHtml(emotionJp)}</div>
+        </div>
       </div>
-      <img
-        class="stage-char-img is-hidden"
-        data-asset-path="${escapeHtml(spritePath)}"
-        data-asset-category="image"
-        alt="${escapeHtml(theme.displayName)}"
-      />
-      <div class="stage-char-fallback" data-asset-fallback-for="${escapeHtml(spritePath)}" style="border-color:${theme.accentColor};">
-        <div class="stage-char-fallback-name" style="color:${theme.accentColor};">${escapeHtml(theme.displayName)}</div>
-        <div class="stage-char-fallback-emo">${escapeHtml(emotionJp)}</div>
-      </div>
+      <div class="stage-mini-char-tag">${escapeHtml(charInfo.emotion)}</div>
     </div>
   `;
 }
@@ -162,7 +162,7 @@ function renderDialogueBalloonHtml({
   `;
 }
 
-function renderMainStageHtml(videoData, sceneIndex) {
+export function renderMainStageHtml(videoData, sceneIndex) {
   const scenes = videoData?.scenes ?? [];
   const scene = scenes[sceneIndex];
   if (!scene) {
@@ -199,36 +199,39 @@ function renderMainStageHtml(videoData, sceneIndex) {
     : "";
 
   return `
-    <div class="stage-canvas stage-main" style="--theme-accent:${escapeHtml(accentHex)};">
-      <div class="stage-bg-glow"></div>
+    <div class="stage-stack">
+      <div class="stage-canvas stage-main" style="--theme-accent:${escapeHtml(accentHex)};">
+        <div class="stage-bg-glow"></div>
 
-      <div class="stage-top-meta">
-        <span class="stage-section-badge" style="background:${sectionMeta.bgGradient};">${escapeHtml(sectionMeta.code)}</span>
-        <span class="stage-topic-pill">${escapeHtml(scene.topic_header || "")}</span>
-        <span class="stage-scene-meta">ID:${escapeHtml(scene.id)} / ${escapeHtml(scene.duration_sec ?? 0)}s</span>
-      </div>
+        <div class="stage-top-meta">
+          <span class="stage-section-badge" style="background:${sectionMeta.bgGradient};">${escapeHtml(sectionMeta.code)}</span>
+          <span class="stage-topic-pill">${escapeHtml(scene.topic_header || "")}</span>
+          <span class="stage-scene-meta">ID:${escapeHtml(scene.id)} / ${escapeHtml(scene.duration_sec ?? 0)}s</span>
+        </div>
 
-      <div class="stage-center-zone">
-        ${hasDiagram ? diagramHtml : slideCardHtml}
-      </div>
+        <div class="stage-visual-zone">
+          ${hasDiagram ? diagramHtml : slideCardHtml}
+        </div>
 
-      ${renderCharacterSlotHtml(chars.left, "pos-left")}
-      ${renderCharacterSlotHtml(chars.right, "pos-right")}
-
-      <div class="stage-balloon-wrap is-main">
-        ${renderDialogueBalloonHtml({
-          speaker: scene.speaker,
-          balloonStyle: scene.balloon_style,
-          dialogue: scene.dialogue,
-          speakerSide: chars.speakerSide,
-          compactMode: false,
-        })}
+        <div class="stage-dialogue-row is-main">
+          ${renderMiniCharacterHtml(chars.left)}
+          <div class="stage-balloon-wrap is-main">
+            ${renderDialogueBalloonHtml({
+              speaker: scene.speaker,
+              balloonStyle: scene.balloon_style,
+              dialogue: scene.dialogue,
+              speakerSide: chars.speakerSide,
+              compactMode: false,
+            })}
+          </div>
+          ${renderMiniCharacterHtml(chars.right)}
+        </div>
       </div>
     </div>
   `;
 }
 
-function renderShortStageHtml(videoData, shortId, segmentIndex) {
+export function renderShortStageHtml(videoData, shortId, segmentIndex) {
   const { config, segments } = buildShortSegments(videoData, shortId);
   const seg = segments[segmentIndex];
   if (!config || !seg) {
@@ -265,44 +268,41 @@ function renderShortStageHtml(videoData, shortId, segmentIndex) {
     : "";
 
   return `
-    <div class="stage-canvas stage-short" style="--theme-accent:${escapeHtml(accentHex)};">
-      <div class="stage-bg-glow"></div>
+    <div class="stage-stack">
+      <div class="stage-canvas stage-short" style="--theme-accent:${escapeHtml(accentHex)};">
+        <div class="stage-bg-glow"></div>
 
-      <div class="short-header-band">
-        <div class="short-series-tag">
-          <span>#${escapeHtml(videoData.theme_id || "")}</span>
-          <span class="short-seg-badge tag-${escapeHtml(seg.segmentTag.toLowerCase())}">${escapeHtml(seg.segmentTag)}</span>
-          <span>${escapeHtml(seg.durationSec)}s</span>
+        <div class="short-header-band">
+          <div class="short-series-tag">
+            <span>#${escapeHtml(videoData.theme_id || "")}</span>
+            <span class="short-seg-badge tag-${escapeHtml(seg.segmentTag.toLowerCase())}">${escapeHtml(seg.segmentTag)}</span>
+            <span>${escapeHtml(seg.durationSec)}s</span>
+          </div>
+          <div class="short-header-title">
+            ${headerLines.map((l) => `<div>${escapeHtml(l)}</div>`).join("")}
+          </div>
+          <div class="short-ticker">${escapeHtml(config.ticker_text || "")}</div>
         </div>
-        <div class="short-header-title">
-          ${headerLines.map((l) => `<div>${escapeHtml(l)}</div>`).join("")}
-        </div>
-        <div class="short-ticker">${escapeHtml(config.ticker_text || "")}</div>
-      </div>
 
-      <div class="short-center-zone">
-        ${hasDiagram ? diagramHtml : slideCardHtml}
-      </div>
-
-      <div class="short-bottom-zone">
-        <div class="short-char-wrap">
-          ${renderCharacterSlotHtml(
-            {
-              speaker: seg.speaker,
-              emotion: seg.emotion,
-              isSpeaking: true,
-            },
-            "pos-short-left"
-          )}
+        <div class="stage-visual-zone">
+          ${hasDiagram ? diagramHtml : slideCardHtml}
         </div>
-        <div class="short-balloon-wrap">
-          ${renderDialogueBalloonHtml({
+
+        <div class="stage-dialogue-row is-short">
+          ${renderMiniCharacterHtml({
             speaker: seg.speaker,
-            balloonStyle: seg.balloonStyle,
-            dialogue: seg.dialogue,
-            speakerSide: "left",
-            compactMode: true,
+            emotion: seg.emotion,
+            isSpeaking: true,
           })}
+          <div class="stage-balloon-wrap is-short">
+            ${renderDialogueBalloonHtml({
+              speaker: seg.speaker,
+              balloonStyle: seg.balloonStyle,
+              dialogue: seg.dialogue,
+              speakerSide: "left",
+              compactMode: true,
+            })}
+          </div>
         </div>
       </div>
     </div>
