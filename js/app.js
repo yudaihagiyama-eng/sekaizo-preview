@@ -13,7 +13,7 @@ import {
 import { DriveClient, extractDriveFolderId } from "./driveClient.js";
 import { renderEditorPanel } from "./editorPanel.js";
 import { buildShortSegments } from "./shortModel.js";
-import { renderStage } from "./stageRenderer.js";
+import { renderStage } from "./stageRenderer.js?v=20261204-2";
 
 const CONFIG_STORAGE_KEY = "sekaizo_mobile_preview_cfg_v1";
 
