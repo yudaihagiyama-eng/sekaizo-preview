@@ -88,15 +88,15 @@ function resolveMainStageCharacters(videoData, sceneIndex) {
   };
 }
 
-function renderMiniCharacterHtml(charInfo) {
+function renderSideCharacterCardHtml(charInfo) {
   const theme = SPEAKER_THEMES[charInfo.speaker] ?? SPEAKER_THEMES.Noa;
   const spritePath = resolveCharacterSpritePath(charInfo.speaker, charInfo.emotion);
   const emotionJp = EMOTION_LABELS_JP[charInfo.emotion] ?? charInfo.emotion;
   const speakingClass = charInfo.isSpeaking ? "is-speaking" : "is-listening";
 
   return `
-    <div class="stage-mini-char ${speakingClass}" style="--char-accent:${escapeHtml(theme.accentColor)};">
-      <div class="stage-mini-char-media">
+    <div class="side-char-card ${speakingClass}" style="--char-accent:${escapeHtml(theme.accentColor)};">
+      <div class="side-char-media">
         <img
           class="stage-char-img is-hidden"
           data-asset-path="${escapeHtml(spritePath)}"
@@ -108,9 +108,50 @@ function renderMiniCharacterHtml(charInfo) {
           <div class="stage-char-fallback-emo">${escapeHtml(emotionJp)}</div>
         </div>
       </div>
-      <div class="stage-mini-char-tag">${escapeHtml(charInfo.emotion)}</div>
+      <div class="side-char-label">
+        <div class="side-char-name" style="color:${escapeHtml(theme.accentColor)};">${escapeHtml(theme.displayName)}</div>
+        <div class="side-char-emo">${escapeHtml(charInfo.emotion)}</div>
+      </div>
     </div>
   `;
+}
+
+/**
+ * 下部操作パネルの左右両端に表示するキャラクターカードの HTML を生成します。
+ * 本編は左右2名、ショートは左1名（右は空）、サムネイルや未読込時は両方空を返します。
+ */
+export function renderSideCharactersHtml(videoData, mode, sceneIndex) {
+  if (!videoData || mode === "thumb") {
+    return { leftHtml: "", rightHtml: "" };
+  }
+
+  if (mode === "main") {
+    const scene = videoData.scenes?.[sceneIndex];
+    if (!scene) {
+      return { leftHtml: "", rightHtml: "" };
+    }
+    const chars = resolveMainStageCharacters(videoData, sceneIndex);
+    return {
+      leftHtml: renderSideCharacterCardHtml(chars.left),
+      rightHtml: renderSideCharacterCardHtml(chars.right),
+    };
+  }
+
+  const shortId = Number(String(mode).replace("short", "")) || 1;
+  const { segments } = buildShortSegments(videoData, shortId);
+  const seg = segments[sceneIndex];
+  if (!seg) {
+    return { leftHtml: "", rightHtml: "" };
+  }
+
+  return {
+    leftHtml: renderSideCharacterCardHtml({
+      speaker: seg.speaker,
+      emotion: seg.emotion,
+      isSpeaking: true,
+    }),
+    rightHtml: "",
+  };
 }
 
 function renderDialogueBalloonHtml({
@@ -213,18 +254,14 @@ export function renderMainStageHtml(videoData, sceneIndex) {
           ${hasDiagram ? diagramHtml : slideCardHtml}
         </div>
 
-        <div class="stage-dialogue-row is-main">
-          ${renderMiniCharacterHtml(chars.left)}
-          <div class="stage-balloon-wrap is-main">
-            ${renderDialogueBalloonHtml({
-              speaker: scene.speaker,
-              balloonStyle: scene.balloon_style,
-              dialogue: scene.dialogue,
-              speakerSide: chars.speakerSide,
-              compactMode: false,
-            })}
-          </div>
-          ${renderMiniCharacterHtml(chars.right)}
+        <div class="stage-balloon-wrap is-main">
+          ${renderDialogueBalloonHtml({
+            speaker: scene.speaker,
+            balloonStyle: scene.balloon_style,
+            dialogue: scene.dialogue,
+            speakerSide: chars.speakerSide,
+            compactMode: false,
+          })}
         </div>
       </div>
     </div>
@@ -288,21 +325,14 @@ export function renderShortStageHtml(videoData, shortId, segmentIndex) {
           ${hasDiagram ? diagramHtml : slideCardHtml}
         </div>
 
-        <div class="stage-dialogue-row is-short">
-          ${renderMiniCharacterHtml({
+        <div class="stage-balloon-wrap is-short">
+          ${renderDialogueBalloonHtml({
             speaker: seg.speaker,
-            emotion: seg.emotion,
-            isSpeaking: true,
+            balloonStyle: seg.balloonStyle,
+            dialogue: seg.dialogue,
+            speakerSide: "left",
+            compactMode: true,
           })}
-          <div class="stage-balloon-wrap is-short">
-            ${renderDialogueBalloonHtml({
-              speaker: seg.speaker,
-              balloonStyle: seg.balloonStyle,
-              dialogue: seg.dialogue,
-              speakerSide: "left",
-              compactMode: true,
-            })}
-          </div>
         </div>
       </div>
     </div>
@@ -393,10 +423,10 @@ export function renderThumbnailStageHtml(postData, fallbackProjectId = "") {
 }
 
 /**
- * 現在のモード（main / short1 / short2 / short3 / thumb）に応じたステージを描画し、
- * 含まれる画像スロットをアセット解決関数経由で非同期ロードします。
+ * 現在のモード（main / short1 / short2 / short3 / thumb）に応じたステージおよび
+ * 下部操作パネル両端のキャラクター枠を描画し、画像スロットを非同期ロードします。
  */
-export async function renderStage(containerEl, state, resolveImageUrl) {
+export async function renderStage(containerEl, state, resolveImageUrl, sideTargets = null) {
   if (!containerEl) {
     return;
   }
@@ -410,7 +440,6 @@ export async function renderStage(containerEl, state, resolveImageUrl) {
     containerEl.innerHTML = renderThumbnailStageHtml(state.postData, fallbackId);
   } else if (!state.videoData) {
     containerEl.innerHTML = `<div class="stage-empty">エピソードまたはJSONを読み込んでください</div>`;
-    return;
   } else if (state.mode === "main") {
     containerEl.innerHTML = renderMainStageHtml(state.videoData, state.sceneIndex);
   } else {
@@ -422,11 +451,24 @@ export async function renderStage(containerEl, state, resolveImageUrl) {
     );
   }
 
+  if (sideTargets?.leftEl || sideTargets?.rightEl) {
+    const { leftHtml, rightHtml } = renderSideCharactersHtml(
+      state.videoData,
+      state.mode,
+      state.sceneIndex
+    );
+    if (sideTargets.leftEl) sideTargets.leftEl.innerHTML = leftHtml;
+    if (sideTargets.rightEl) sideTargets.rightEl.innerHTML = rightHtml;
+  }
+
   if (typeof resolveImageUrl !== "function") {
     return;
   }
 
-  const imgNodes = Array.from(containerEl.querySelectorAll("img[data-asset-path]"));
+  const targetRoots = [containerEl, sideTargets?.leftEl, sideTargets?.rightEl].filter(Boolean);
+  const imgNodes = targetRoots.flatMap((root) =>
+    Array.from(root.querySelectorAll("img[data-asset-path]"))
+  );
   await Promise.all(
     imgNodes.map(async (imgEl) => {
       const assetPath = imgEl.getAttribute("data-asset-path");

@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20261206-1" />
+    <link rel="stylesheet" href="./styles.css?v=20261206-3" />
     <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
   <body>
@@ -59,7 +59,7 @@
         <!-- 簡易レンダリングステージ -->
         <section id="stage-wrapper" class="stage-wrapper">
           <div class="stage-toolbar">
-            <span class="stage-label">簡易プレビュー (v3)</span>
+            <span class="stage-label">簡易プレビュー (v5)</span>
             <button type="button" id="btn-toggle-stage" class="btn-chip">
               プレビュー畳む
             </button>
@@ -67,29 +67,32 @@
           <div id="stage-mount" class="stage-mount is-main-mode"></div>
         </section>
 
-        <!-- 音声試聴＆シーン移動バー -->
-        <section id="control-dock" class="control-dock">
-          <div class="audio-bar">
-            <button type="button" id="btn-play-voice" class="btn-audio-main" disabled>
-              ▶ セリフ再生
-            </button>
-            <button type="button" id="btn-play-se" class="btn-audio-se" disabled>
-              🔊 SE
-            </button>
-            <span id="voice-time-label" class="voice-time-label">JSON尺: 0.0s</span>
+        <!-- 下部パネル＆両端キャラ画像エリア（コメント欄直下〜操作パネル両端） -->
+        <section id="control-stage-row" class="control-stage-row is-main-layout">
+          <div id="char-side-left" class="side-char-slot"></div>
+          <div id="control-dock" class="control-dock">
+            <div class="audio-bar">
+              <button type="button" id="btn-play-voice" class="btn-audio-main" disabled>
+                ▶ 再生
+              </button>
+              <button type="button" id="btn-play-se" class="btn-audio-se" disabled>
+                🔊 SE
+              </button>
+            </div>
+            <div id="voice-time-label" class="voice-time-label">JSON尺: 0.0s</div>
+            <div class="scene-nav-bar">
+              <button type="button" id="btn-prev-scene" class="btn-nav-step" disabled title="前のシーン">
+                ◀
+              </button>
+              <button type="button" id="btn-scene-jump" class="btn-nav-jump" disabled>
+                0 / 0
+              </button>
+              <button type="button" id="btn-next-scene" class="btn-nav-step" disabled title="次のシーン">
+                ▶
+              </button>
+            </div>
           </div>
-
-          <div class="scene-nav-bar">
-            <button type="button" id="btn-prev-scene" class="btn-nav-step" disabled>
-              ◀ 前へ
-            </button>
-            <button type="button" id="btn-scene-jump" class="btn-nav-jump" disabled>
-              0 / 0
-            </button>
-            <button type="button" id="btn-next-scene" class="btn-nav-step" disabled>
-              次へ ▶
-            </button>
-          </div>
+          <div id="char-side-right" class="side-char-slot"></div>
         </section>
 
         <!-- 編集パネル -->
@@ -265,6 +268,6 @@
       </div>
     </div>
 
-    <script type="module" src="./js/app.js?v=20261206-1"></script>
+    <script type="module" src="./js/app.js?v=20261206-3"></script>
   </body>
 </html>

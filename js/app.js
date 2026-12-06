@@ -13,7 +13,7 @@ import {
 import { DriveClient, extractDriveFolderId } from "./driveClient.js?v=20261206-1";
 import { renderEditorPanel } from "./editorPanel.js";
 import { buildShortSegments } from "./shortModel.js";
-import { renderStage } from "./stageRenderer.js?v=20261206-1";
+import { renderStage } from "./stageRenderer.js?v=20261206-3";
 
 const CONFIG_STORAGE_KEY = "sekaizo_mobile_preview_cfg_v1";
 
@@ -93,6 +93,9 @@ function cacheDomElements() {
   dom.stageWrapper = document.getElementById("stage-wrapper");
   dom.stageMount = document.getElementById("stage-mount");
   dom.btnToggleStage = document.getElementById("btn-toggle-stage");
+  dom.controlStageRow = document.getElementById("control-stage-row");
+  dom.charSideLeft = document.getElementById("char-side-left");
+  dom.charSideRight = document.getElementById("char-side-right");
   dom.controlDock = document.getElementById("control-dock");
   dom.btnPlayVoice = document.getElementById("btn-play-voice");
   dom.btnPlaySe = document.getElementById("btn-play-se");
@@ -207,7 +210,7 @@ function updateAudioBarUI() {
   const { voice, se, durationSec } = getCurrentAudioPaths();
   const isPlaying = !voiceAudio.paused && !voiceAudio.ended;
   if (dom.btnPlayVoice) {
-    dom.btnPlayVoice.textContent = isPlaying ? "■ 停止" : "▶ セリフ再生";
+    dom.btnPlayVoice.textContent = isPlaying ? "■ 停止" : "▶ 再生";
     dom.btnPlayVoice.disabled = !voice;
   }
   if (dom.btnPlaySe) {
@@ -335,8 +338,12 @@ function updateHeaderAndNavUI() {
     });
   }
 
-  // サムネイルモード時は音声・シーン移動バーと4タブバーを隠す
-  dom.controlDock?.classList.toggle("is-hidden", isThumb);
+  // サムネイルモード時は下部パネル＋両端キャラ行と4タブバーを隠す
+  if (dom.controlStageRow) {
+    dom.controlStageRow.classList.toggle("is-hidden", isThumb);
+    dom.controlStageRow.classList.toggle("is-main-layout", !isShort && !isThumb);
+    dom.controlStageRow.classList.toggle("is-short-layout", isShort);
+  }
   dom.editorTabs?.classList.toggle("is-hidden", isThumb);
 
   // シーン移動バー
@@ -358,7 +365,7 @@ function updateHeaderAndNavUI() {
         state.mode === "main"
           ? `ID:${current.id}`
           : `${current.segmentTag}`;
-      dom.btnSceneJump.textContent = `${state.sceneIndex + 1} / ${total}（${tag}）▼`;
+      dom.btnSceneJump.textContent = `${state.sceneIndex + 1}/${total} (${tag})▼`;
       dom.btnSceneJump.disabled = false;
     }
   }
@@ -383,12 +390,19 @@ function updateHeaderAndNavUI() {
   }
 }
 
+function renderStageView() {
+  return renderStage(dom.stageMount, state, resolveImageUrlForStage, {
+    leftEl: dom.charSideLeft,
+    rightEl: dom.charSideRight,
+  });
+}
+
 function renderAll({ refreshStage = true, refreshEditor = true } = {}) {
   updateHeaderAndNavUI();
   updateAudioBarUI();
 
   if (refreshStage) {
-    void renderStage(dom.stageMount, state, resolveImageUrlForStage);
+    void renderStageView();
     prefetchAdjacentAssets();
   }
   if (refreshEditor) {
@@ -404,7 +418,7 @@ const editorCallbacks = {
       updateAudioBarUI();
     }
     if (refreshStage) {
-      void renderStage(dom.stageMount, state, resolveImageUrlForStage);
+      void renderStageView();
     }
     if (refreshEditor) {
       renderEditorPanel(dom.editorMount, state, editorCallbacks);
@@ -414,7 +428,7 @@ const editorCallbacks = {
     state.postDirty = true;
     updateHeaderAndNavUI();
     if (refreshStage) {
-      void renderStage(dom.stageMount, state, resolveImageUrlForStage);
+      void renderStageView();
     }
     if (refreshEditor) {
       renderEditorPanel(dom.editorMount, state, editorCallbacks);
