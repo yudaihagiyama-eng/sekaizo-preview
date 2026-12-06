@@ -117,21 +117,33 @@ function renderSideCharacterCardHtml(charInfo) {
 }
 
 /**
- * 下部操作パネルの左右両端に表示するキャラクターカードの HTML を生成します。
- * 本編は左右2名、ショートは左1名（右は空）、サムネイルや未読込時は両方空を返します。
+ * コメント欄（吹き出し）および、コメント欄〜下部操作パネルを縦に跨ぐ左右両端のキャラクターカードの HTML を生成します。
+ * 本編は中央吹き出し＋左右2名、ショートは中央吹き出し＋左1名、サムネイルや未読込時はすべて空を返します。
  */
 export function renderSideCharactersHtml(videoData, mode, sceneIndex) {
   if (!videoData || mode === "thumb") {
-    return { leftHtml: "", rightHtml: "" };
+    return { dialogueHtml: "", leftHtml: "", rightHtml: "" };
   }
 
   if (mode === "main") {
     const scene = videoData.scenes?.[sceneIndex];
     if (!scene) {
-      return { leftHtml: "", rightHtml: "" };
+      return { dialogueHtml: "", leftHtml: "", rightHtml: "" };
     }
     const chars = resolveMainStageCharacters(videoData, sceneIndex);
+    const dialogueHtml = `
+      <div class="stage-balloon-wrap is-main">
+        ${renderDialogueBalloonHtml({
+          speaker: scene.speaker,
+          balloonStyle: scene.balloon_style,
+          dialogue: scene.dialogue,
+          speakerSide: chars.speakerSide,
+          compactMode: false,
+        })}
+      </div>
+    `;
     return {
+      dialogueHtml,
       leftHtml: renderSideCharacterCardHtml(chars.left),
       rightHtml: renderSideCharacterCardHtml(chars.right),
     };
@@ -141,10 +153,23 @@ export function renderSideCharactersHtml(videoData, mode, sceneIndex) {
   const { segments } = buildShortSegments(videoData, shortId);
   const seg = segments[sceneIndex];
   if (!seg) {
-    return { leftHtml: "", rightHtml: "" };
+    return { dialogueHtml: "", leftHtml: "", rightHtml: "" };
   }
 
+  const dialogueHtml = `
+    <div class="stage-balloon-wrap is-short">
+      ${renderDialogueBalloonHtml({
+        speaker: seg.speaker,
+        balloonStyle: seg.balloonStyle,
+        dialogue: seg.dialogue,
+        speakerSide: "left",
+        compactMode: true,
+      })}
+    </div>
+  `;
+
   return {
+    dialogueHtml,
     leftHtml: renderSideCharacterCardHtml({
       speaker: seg.speaker,
       emotion: seg.emotion,
@@ -213,7 +238,6 @@ export function renderMainStageHtml(videoData, sceneIndex) {
   const accentHex = extractAccentHexColor(videoData.theme_accent_color);
   const sectionMeta = SECTION_META_MAP[scene.section] ?? SECTION_META_MAP.Act1_Intro;
   const hasDiagram = Boolean(scene.diagram_component) && scene.diagram_component.type !== "none";
-  const chars = resolveMainStageCharacters(videoData, sceneIndex);
 
   const diagramHtml = hasDiagram
     ? renderDiagramHtml(scene.diagram_component, {
@@ -252,16 +276,6 @@ export function renderMainStageHtml(videoData, sceneIndex) {
 
         <div class="stage-visual-zone">
           ${hasDiagram ? diagramHtml : slideCardHtml}
-        </div>
-
-        <div class="stage-balloon-wrap is-main">
-          ${renderDialogueBalloonHtml({
-            speaker: scene.speaker,
-            balloonStyle: scene.balloon_style,
-            dialogue: scene.dialogue,
-            speakerSide: chars.speakerSide,
-            compactMode: false,
-          })}
         </div>
       </div>
     </div>
@@ -323,16 +337,6 @@ export function renderShortStageHtml(videoData, shortId, segmentIndex) {
 
         <div class="stage-visual-zone">
           ${hasDiagram ? diagramHtml : slideCardHtml}
-        </div>
-
-        <div class="stage-balloon-wrap is-short">
-          ${renderDialogueBalloonHtml({
-            speaker: seg.speaker,
-            balloonStyle: seg.balloonStyle,
-            dialogue: seg.dialogue,
-            speakerSide: "left",
-            compactMode: true,
-          })}
         </div>
       </div>
     </div>
@@ -451,12 +455,13 @@ export async function renderStage(containerEl, state, resolveImageUrl, sideTarge
     );
   }
 
-  if (sideTargets?.leftEl || sideTargets?.rightEl) {
-    const { leftHtml, rightHtml } = renderSideCharactersHtml(
+  if (sideTargets?.dialogueEl || sideTargets?.leftEl || sideTargets?.rightEl) {
+    const { dialogueHtml, leftHtml, rightHtml } = renderSideCharactersHtml(
       state.videoData,
       state.mode,
       state.sceneIndex
     );
+    if (sideTargets.dialogueEl) sideTargets.dialogueEl.innerHTML = dialogueHtml;
     if (sideTargets.leftEl) sideTargets.leftEl.innerHTML = leftHtml;
     if (sideTargets.rightEl) sideTargets.rightEl.innerHTML = rightHtml;
   }

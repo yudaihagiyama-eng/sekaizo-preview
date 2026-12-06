@@ -13,7 +13,7 @@ import {
 import { DriveClient, extractDriveFolderId } from "./driveClient.js?v=20261206-1";
 import { renderEditorPanel } from "./editorPanel.js";
 import { buildShortSegments } from "./shortModel.js";
-import { renderStage } from "./stageRenderer.js?v=20261206-3";
+import { renderStage } from "./stageRenderer.js?v=20261206-4";
 
 const CONFIG_STORAGE_KEY = "sekaizo_mobile_preview_cfg_v1";
 
@@ -96,6 +96,7 @@ function cacheDomElements() {
   dom.controlStageRow = document.getElementById("control-stage-row");
   dom.charSideLeft = document.getElementById("char-side-left");
   dom.charSideRight = document.getElementById("char-side-right");
+  dom.dialogueMount = document.getElementById("dialogue-mount");
   dom.controlDock = document.getElementById("control-dock");
   dom.btnPlayVoice = document.getElementById("btn-play-voice");
   dom.btnPlaySe = document.getElementById("btn-play-se");
@@ -392,6 +393,7 @@ function updateHeaderAndNavUI() {
 
 function renderStageView() {
   return renderStage(dom.stageMount, state, resolveImageUrlForStage, {
+    dialogueEl: dom.dialogueMount,
     leftEl: dom.charSideLeft,
     rightEl: dom.charSideRight,
   });

@@ -584,38 +584,43 @@ body {
   word-break: break-all;
 }
 
-/* ========== 吹き出し（コメント欄・横幅100%最大表示） ========== */
+/* ========== 吹き出し（コメント欄） ========== */
+.dialogue-mount {
+  width: 100%;
+  min-width: 0;
+}
+
 .stage-balloon-wrap {
   position: relative;
   z-index: 2;
   width: 100%;
   min-width: 0;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .stage-balloon {
   position: relative;
   border: 1.5px solid;
   border-radius: 12px;
-  padding: 13px 12px 9px;
+  padding: 12px 8px 8px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
 }
 
 .stage-balloon-speaker {
   position: absolute;
-  top: -12px;
-  left: 12px;
-  font-size: 11.5px;
+  top: -11px;
+  left: 10px;
+  font-size: 11px;
   font-weight: 900;
   color: #fff;
-  padding: 1px 11px;
+  padding: 1px 10px;
   border-radius: 999px;
   border: 1.5px solid;
 }
 
 .stage-balloon.side-right .stage-balloon-speaker {
   left: auto;
-  right: 12px;
+  right: 10px;
 }
 
 .stage-balloon-lines {
@@ -626,22 +631,22 @@ body {
 }
 
 .stage-balloon-line {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
-  line-height: 1.4;
+  line-height: 1.38;
   color: #fff;
   word-break: break-word;
 }
 
 .stage-balloon.is-compact .stage-balloon-line {
-  font-size: 13.5px;
-  line-height: 1.38;
+  font-size: 12.5px;
+  line-height: 1.35;
 }
 
 .hl-text {
   color: #ff5252;
   font-weight: 900;
-  -webkit-text-stroke: 3px #ffffff;
+  -webkit-text-stroke: 2.5px #ffffff;
   paint-order: stroke fill;
 }
 
@@ -1234,34 +1239,56 @@ body {
   color: #cbd5e1;
 }
 
-/* ========== 音声＆シーン移動バー ＋ 両端キャラ配置行 ========== */
+/* ========== コメント欄＋音声・シーン移動パネル ＆ 両端跨ぎキャラ行 ========== */
 .control-stage-row {
   width: 100%;
   display: grid;
   align-items: stretch;
-  gap: 6px;
+  gap: 5px;
 }
 
 .control-stage-row.is-main-layout {
-  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  grid-template-columns: 74px minmax(0, 1fr) 74px;
 }
 
 .control-stage-row.is-short-layout {
-  grid-template-columns: 74px minmax(0, 1fr);
+  grid-template-columns: 86px minmax(0, 1fr);
 }
 
 .control-stage-row.is-short-layout #char-side-right {
   display: none;
 }
 
-@media (min-width: 440px) {
+@media (min-width: 400px) {
+  .control-stage-row {
+    gap: 6px;
+  }
+
   .control-stage-row.is-main-layout {
-    grid-template-columns: 80px minmax(0, 1fr) 80px;
+    grid-template-columns: 84px minmax(0, 1fr) 84px;
   }
 
   .control-stage-row.is-short-layout {
-    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-columns: 96px minmax(0, 1fr);
   }
+}
+
+@media (min-width: 480px) {
+  .control-stage-row.is-main-layout {
+    grid-template-columns: 100px minmax(0, 1fr) 100px;
+  }
+
+  .control-stage-row.is-short-layout {
+    grid-template-columns: 112px minmax(0, 1fr);
+  }
+}
+
+.control-center-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .side-char-slot {
@@ -1275,44 +1302,51 @@ body {
   background: var(--bg-panel);
   border: 1.5px solid rgba(148, 163, 184, 0.28);
   border-radius: 10px;
-  padding: 4px 3px 3px;
+  padding: 4px 3px 4px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   overflow: hidden;
 }
 
 .side-char-card.is-speaking {
   border-color: var(--char-accent, #fbbf24);
-  box-shadow: 0 0 12px rgba(251, 191, 36, 0.28);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.3);
   background: linear-gradient(180deg, rgba(30, 41, 59, 0.92) 0%, var(--bg-panel) 100%);
 }
 
 .side-char-card.is-listening {
-  opacity: 0.78;
+  opacity: 0.8;
 }
 
 .side-char-media {
   position: relative;
   width: 100%;
   flex: 1;
-  min-height: 76px;
+  min-height: 152px;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
   overflow: hidden;
+}
+
+/* 立ち絵の余白を抑えて顔・表情を大きく見せる拡大表示 */
+.side-char-media .stage-char-img {
+  transform: scale(1.22);
+  transform-origin: bottom center;
 }
 
 .side-char-label {
   width: 100%;
   text-align: center;
   line-height: 1.15;
+  flex-shrink: 0;
 }
 
 .side-char-name {
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 900;
   white-space: nowrap;
   overflow: hidden;
@@ -1320,7 +1354,7 @@ body {
 }
 
 .side-char-emo {
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 700;
   color: #cbd5e1;
   white-space: nowrap;
@@ -1337,7 +1371,7 @@ body {
   background: var(--bg-panel);
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  padding: 7px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1347,30 +1381,30 @@ body {
 .audio-bar {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 5px;
+  gap: 4px;
 }
 
 .btn-audio-main {
-  min-height: 38px;
-  padding: 5px 8px;
+  min-height: 36px;
+  padding: 4px 6px;
   border-radius: 8px;
   border: 1px solid #34d399;
   background: linear-gradient(135deg, #065f46 0%, #10b981 100%);
   color: #fff;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 900;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .btn-audio-se {
-  min-height: 38px;
-  padding: 5px 8px;
+  min-height: 36px;
+  padding: 4px 7px;
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-card);
   color: var(--text-main);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -1383,7 +1417,7 @@ body {
 }
 
 .voice-time-label {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
   color: var(--text-muted);
   text-align: center;
@@ -1394,19 +1428,19 @@ body {
 
 .scene-nav-bar {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 38px;
+  grid-template-columns: 34px minmax(0, 1fr) 34px;
   gap: 4px;
 }
 
 .btn-nav-step,
 .btn-nav-jump {
-  min-height: 38px;
-  padding: 0 4px;
+  min-height: 36px;
+  padding: 0 3px;
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-card);
   color: var(--text-main);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
