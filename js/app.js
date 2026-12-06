@@ -10,10 +10,10 @@ import {
   escapeHtml,
   resolveCharacterSpritePath,
 } from "./constants.js";
-import { DriveClient, extractDriveFolderId } from "./driveClient.js";
+import { DriveClient, extractDriveFolderId } from "./driveClient.js?v=20261206-1";
 import { renderEditorPanel } from "./editorPanel.js";
 import { buildShortSegments } from "./shortModel.js";
-import { renderStage } from "./stageRenderer.js?v=20261204-2";
+import { renderStage } from "./stageRenderer.js?v=20261206-1";
 
 const CONFIG_STORAGE_KEY = "sekaizo_mobile_preview_cfg_v1";
 
@@ -86,6 +86,7 @@ const dom = {};
 
 function cacheDomElements() {
   dom.btnEpisode = document.getElementById("btn-episode");
+  dom.btnReloadDrive = document.getElementById("btn-reload-drive");
   dom.btnSave = document.getElementById("btn-save");
   dom.btnDriveSettings = document.getElementById("btn-drive-settings");
   dom.modeTabs = document.getElementById("mode-tabs");
@@ -115,6 +116,7 @@ function cacheDomElements() {
   dom.inputLocalPostJson = document.getElementById("input-local-post-json");
 
   dom.modalEpisodes = document.getElementById("modal-episodes");
+  dom.btnRescanEpisodes = document.getElementById("btn-rescan-episodes");
   dom.episodeListMount = document.getElementById("episode-list-mount");
 
   dom.modalSceneJump = document.getElementById("modal-scene-jump");
@@ -303,11 +305,18 @@ function updateHeaderAndNavUI() {
     }
   }
 
-  // Drive接続ボタン状態
+  // Drive接続ボタン・再読込ボタン状態
   if (dom.btnDriveSettings) {
     const connected = driveClient.isAuthenticated();
     dom.btnDriveSettings.classList.toggle("is-connected", connected);
     dom.btnDriveSettings.textContent = connected ? "Drive接続済" : "接続設定";
+  }
+  if (dom.btnReloadDrive) {
+    const canReload =
+      state.dataSource === "drive" &&
+      driveClient.isAuthenticated() &&
+      Boolean(state.currentEpisode);
+    dom.btnReloadDrive.disabled = !canReload;
   }
 
   // モードタブ活性制御
@@ -625,6 +634,106 @@ async function loadDriveEpisode(ep) {
   }
 }
 
+/**
+ * Drive 上のキャッシュをすべて破棄し、現在のエピソードとアセット（画像・音声・立ち絵・SE）を
+ * 現在の表示モード・シーン位置を保ったまま最新状態で再取得します。
+ */
+async function handleReloadFromDrive() {
+  if (
+    state.dataSource !== "drive" ||
+    !driveClient.isAuthenticated() ||
+    !state.currentEpisode
+  ) {
+    return;
+  }
+  if (
+    (state.dirty || state.postDirty) &&
+    !window.confirm("未保存の変更があります。破棄してドライブから最新を再読込しますか？")
+  ) {
+    return;
+  }
+
+  const prevProjectId = state.currentEpisode.projectId;
+  const prevMode = state.mode;
+  const prevSceneIndex = state.sceneIndex;
+
+  stopAllAudio();
+  if (dom.btnReloadDrive) {
+    dom.btnReloadDrive.disabled = true;
+    dom.btnReloadDrive.classList.add("is-loading");
+  }
+  showToast(`#${prevProjectId} の最新データを再取得中...`, "info", 2400);
+
+  try {
+    driveClient.invalidateAllCaches();
+    const episodes = await driveClient.discoverEpisodes(state.config.rootFolderId);
+    state.episodes = episodes;
+
+    const latestEp = episodes.find((e) => e.projectId === prevProjectId);
+    if (!latestEp) {
+      showToast(
+        `エピソード #${prevProjectId} がドライブに見つかりませんでした。一覧から選び直してください。`,
+        "warn",
+        5000
+      );
+      openEpisodeModal();
+      return;
+    }
+
+    const [rawVideoText, rawPostText] = await Promise.all([
+      driveClient.fetchTextFile(latestEp.videoFile.id),
+      latestEp.postFile ? driveClient.fetchTextFile(latestEp.postFile.id) : Promise.resolve(null),
+      driveClient.buildAssetIndex(
+        state.config.rootFolderId,
+        latestEp.projectFolderId,
+        latestEp.projectId
+      ),
+    ]);
+
+    const parsedVideo = JSON.parse(rawVideoText);
+    let parsedPost = null;
+    if (rawPostText) {
+      try {
+        parsedPost = JSON.parse(rawPostText);
+      } catch (postErr) {
+        console.warn("post.json のパースに失敗しました:", postErr);
+      }
+    }
+
+    state.currentEpisode = latestEp;
+    state.videoData = parsedVideo;
+    state.postData = parsedPost;
+    state.dirty = false;
+    state.postDirty = false;
+    state.lastVoiceDurationSec = 0;
+
+    // 再読込前と同じモード・シーン位置を範囲内で復元
+    if (prevMode === "thumb" || prevMode === "main") {
+      state.mode = prevMode;
+    } else {
+      const shortNum = Number(prevMode.replace("short", ""));
+      const hasShort = (parsedVideo.shorts_configs ?? []).some(
+        (c) => Number(c.short_id) === shortNum
+      );
+      state.mode = hasShort ? prevMode : "main";
+    }
+
+    const maxIdx = Math.max(0, getCurrentItems().length - 1);
+    state.sceneIndex =
+      state.mode === "thumb" ? 0 : Math.max(0, Math.min(maxIdx, prevSceneIndex));
+
+    renderAll({ refreshStage: true, refreshEditor: true });
+    showToast(`#${latestEp.projectId} を最新状態に更新しました`, "success");
+  } catch (err) {
+    handleApiError(err, "最新データの再読込に失敗しました");
+  } finally {
+    if (dom.btnReloadDrive) {
+      dom.btnReloadDrive.classList.remove("is-loading");
+    }
+    updateHeaderAndNavUI();
+  }
+}
+
 async function handleSave() {
   if (!state.videoData && !state.postData) return;
 
@@ -804,6 +913,59 @@ function handleLocalJsonUpload(file) {
   reader.readAsText(file, "utf-8");
 }
 
+function renderEpisodeListItems() {
+  if (!dom.episodeListMount) return;
+  if (state.episodes.length === 0) {
+    dom.episodeListMount.innerHTML = `<div class="empty-note">エピソードが見つかりません。</div>`;
+    return;
+  }
+
+  dom.episodeListMount.innerHTML = state.episodes
+    .map((ep) => {
+      const active = state.currentEpisode?.projectId === ep.projectId ? "is-active" : "";
+      return `
+        <button type="button" class="list-pick-btn ${active}" data-ep-id="${escapeHtml(ep.projectId)}">
+          <span class="list-pick-title">プロジェクト #${escapeHtml(ep.projectId)}</span>
+          <span class="list-pick-sub">${escapeHtml(ep.videoFile.name)}${ep.postFile ? ` + ${escapeHtml(ep.postFile.name)}` : ""}</span>
+        </button>
+      `;
+    })
+    .join("");
+
+  dom.episodeListMount.querySelectorAll("[data-ep-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.getAttribute("data-ep-id");
+      const found = state.episodes.find((e) => e.projectId === targetId);
+      if (found) void loadDriveEpisode(found);
+    });
+  });
+}
+
+async function handleRescanEpisodes() {
+  if (!driveClient.isAuthenticated() || !state.config.rootFolderId) {
+    updateConnectModalUI();
+    openModal(dom.modalConnect);
+    return;
+  }
+  if (dom.btnRescanEpisodes) {
+    dom.btnRescanEpisodes.disabled = true;
+    dom.btnRescanEpisodes.textContent = "再スキャン中...";
+  }
+  try {
+    const episodes = await driveClient.discoverEpisodes(state.config.rootFolderId);
+    state.episodes = episodes;
+    renderEpisodeListItems();
+    showToast(`エピソード一覧を更新しました（${episodes.length}件）`, "success");
+  } catch (err) {
+    handleApiError(err, "エピソード一覧の更新に失敗しました");
+  } finally {
+    if (dom.btnRescanEpisodes) {
+      dom.btnRescanEpisodes.disabled = false;
+      dom.btnRescanEpisodes.textContent = "↻ ドライブのフォルダ一覧を再スキャン";
+    }
+  }
+}
+
 function openEpisodeModal() {
   if (!dom.episodeListMount) return;
   if (state.dataSource !== "drive" && !driveClient.isAuthenticated()) {
@@ -812,29 +974,7 @@ function openEpisodeModal() {
     return;
   }
 
-  if (state.episodes.length === 0) {
-    dom.episodeListMount.innerHTML = `<div class="empty-note">エピソードが見つかりません。</div>`;
-  } else {
-    dom.episodeListMount.innerHTML = state.episodes
-      .map((ep) => {
-        const active = state.currentEpisode?.projectId === ep.projectId ? "is-active" : "";
-        return `
-          <button type="button" class="list-pick-btn ${active}" data-ep-id="${escapeHtml(ep.projectId)}">
-            <span class="list-pick-title">プロジェクト #${escapeHtml(ep.projectId)}</span>
-            <span class="list-pick-sub">${escapeHtml(ep.videoFile.name)}</span>
-          </button>
-        `;
-      })
-      .join("");
-
-    dom.episodeListMount.querySelectorAll("[data-ep-id]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const targetId = btn.getAttribute("data-ep-id");
-        const found = state.episodes.find((e) => e.projectId === targetId);
-        if (found) void loadDriveEpisode(found);
-      });
-    });
-  }
+  renderEpisodeListItems();
   openModal(dom.modalEpisodes);
 }
 
@@ -1096,6 +1236,8 @@ function bindGlobalEvents() {
   voiceAudio.addEventListener("ended", updateAudioBarUI);
 
   dom.btnEpisode?.addEventListener("click", openEpisodeModal);
+  dom.btnRescanEpisodes?.addEventListener("click", () => void handleRescanEpisodes());
+  dom.btnReloadDrive?.addEventListener("click", () => void handleReloadFromDrive());
   dom.btnSave?.addEventListener("click", () => void handleSave());
   dom.btnDriveSettings?.addEventListener("click", () => {
     updateConnectModalUI();

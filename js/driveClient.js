@@ -141,6 +141,17 @@ export class DriveClient {
     this.inflightFetches.clear();
   }
 
+  /**
+   * プロジェクト固有および共通アセット（立ち絵・SE）のキャッシュをすべて破棄し、
+   * 次回アクセス時に Google ドライブから最新の一覧とバイナリを取得させます。
+   */
+  invalidateAllCaches() {
+    this.sharedAssetsRootId = "";
+    this.sharedAssetIndex.clear();
+    this.projectAssetIndex.clear();
+    this.clearMediaCaches();
+  }
+
   async authorizedFetch(url, options = {}) {
     if (!this.accessToken) {
       throw new Error("Googleドライブ未接続です。右上の接続設定からログインしてください。");

@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20261204-2" />
+    <link rel="stylesheet" href="./styles.css?v=20261206-1" />
     <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
   <body>
@@ -30,6 +30,9 @@
             </button>
           </div>
           <div class="header-actions">
+            <button type="button" id="btn-reload-drive" class="btn-header-ghost btn-header-icon" title="ドライブから最新を再読込" aria-label="ドライブから最新を再読込" disabled>
+              ↻
+            </button>
             <button type="button" id="btn-open-json-modal" class="btn-header-ghost" title="JSON確認">
               JSON
             </button>
@@ -56,7 +59,7 @@
         <!-- 簡易レンダリングステージ -->
         <section id="stage-wrapper" class="stage-wrapper">
           <div class="stage-toolbar">
-            <span class="stage-label">簡易プレビュー (v2)</span>
+            <span class="stage-label">簡易プレビュー (v3)</span>
             <button type="button" id="btn-toggle-stage" class="btn-chip">
               プレビュー畳む
             </button>
@@ -174,6 +177,11 @@
           <button type="button" class="btn-modal-close" data-close-modal>×</button>
         </div>
         <div class="modal-body">
+          <div class="modal-btn-stack episode-rescan-wrap">
+            <button type="button" id="btn-rescan-episodes" class="btn-secondary-full">
+              ↻ ドライブのフォルダ一覧を再スキャン
+            </button>
+          </div>
           <div id="episode-list-mount" class="list-pick-stack"></div>
         </div>
       </div>
@@ -257,6 +265,6 @@
       </div>
     </div>
 
-    <script type="module" src="./js/app.js?v=20261204-2"></script>
+    <script type="module" src="./js/app.js?v=20261206-1"></script>
   </body>
 </html>

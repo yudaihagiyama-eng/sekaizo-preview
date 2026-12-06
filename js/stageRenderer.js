@@ -385,10 +385,6 @@ export function renderThumbnailStageHtml(postData, fallbackProjectId = "") {
           <div style="color:${escapeHtml(accentHex)};font-weight:900;">${escapeHtml(speakerTheme.displayName)}</div>
           <div style="font-size:8px;color:#cbd5e1;">${escapeHtml(emotion)}</div>
         </div>
-        <div class="thumb-nameplate" style="border-color:${escapeHtml(accentHex)};">
-          <span class="thumb-nameplate-name" style="color:${escapeHtml(accentHex)};">${escapeHtml(speakerTheme.displayName)}</span>
-          <span class="thumb-nameplate-spec">(${escapeHtml(thumb.character_overlay || `${speaker}_${emotion}`)})</span>
-        </div>
       </div>
 
       <div class="thumb-outer-frame" style="border-color:${escapeHtml(accentHex)}55;"></div>
