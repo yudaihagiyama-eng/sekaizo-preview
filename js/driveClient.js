@@ -289,20 +289,24 @@ export class DriveClient {
   }
 
   /**
-   * エピソード固有ファイル（projects/{id}/, projects/{id}/images/）と
-   * 共通アセット（assets/characters/, assets/se/）を索引化します。
+   * エピソード固有ファイル（projects/{id}/, projects/{id}/images/, projects/{id}/voices/）と
+   * 共通アセット（assets/characters/, assets/se/, assets/common/）を索引化します。
    */
   async buildAssetIndex(rootFolderId, projectFolderId, projectId) {
     this.projectAssetIndex.clear();
     this.clearMediaCaches();
 
-    // 1. エピソード直下（voice_filepath 用 .wav 等）と images/ サブフォルダ
+    // 1. エピソード直下（過去回001〜005の直下.wav等）と images/・voices/ サブフォルダ
     const projectFiles = await this.listFolderChildren(projectFolderId);
     let imagesFolder = null;
+    let voicesFolder = null;
     for (const file of projectFiles) {
       if (file.mimeType === FOLDER_MIME) {
-        if (file.name.toLowerCase() === "images") {
+        const lowerName = file.name.toLowerCase();
+        if (lowerName === "images") {
           imagesFolder = file;
+        } else if (lowerName === "voices") {
+          voicesFolder = file;
         }
         continue;
       }
@@ -319,7 +323,16 @@ export class DriveClient {
       }
     }
 
-    // 2. 共通アセット（assets/characters/, assets/se/）をルート単位で一度だけ索引化
+    if (voicesFolder) {
+      const voiceFiles = await this.listFolderChildren(voicesFolder.id);
+      for (const voiceFile of voiceFiles) {
+        if (voiceFile.mimeType === FOLDER_MIME) continue;
+        const key = normalizeAssetKey(`projects/${projectId}/voices/${voiceFile.name}`);
+        this.projectAssetIndex.set(key, voiceFile);
+      }
+    }
+
+    // 2. 共通アセット（assets/characters/, assets/se/, assets/common/）をルート単位で一度だけ索引化
     const cleanRootId = extractDriveFolderId(rootFolderId);
     if (this.sharedAssetsRootId !== cleanRootId) {
       this.sharedAssetIndex.clear();
@@ -333,6 +346,9 @@ export class DriveClient {
         );
         const seFolder = assetSubdirs.find(
           (f) => f.mimeType === FOLDER_MIME && f.name.toLowerCase() === "se"
+        );
+        const commonFolder = assetSubdirs.find(
+          (f) => f.mimeType === FOLDER_MIME && f.name.toLowerCase() === "common"
         );
 
         if (charsFolder) {
@@ -359,6 +375,15 @@ export class DriveClient {
             if (se.mimeType === FOLDER_MIME) continue;
             const key = normalizeAssetKey(`assets/se/${se.name}`);
             this.sharedAssetIndex.set(key, se);
+          }
+        }
+
+        if (commonFolder) {
+          const commonFiles = await this.listFolderChildren(commonFolder.id);
+          for (const commonFile of commonFiles) {
+            if (commonFile.mimeType === FOLDER_MIME) continue;
+            const key = normalizeAssetKey(`assets/common/${commonFile.name}`);
+            this.sharedAssetIndex.set(key, commonFile);
           }
         }
       }
@@ -405,6 +430,22 @@ export class DriveClient {
       for (const ext of IMAGE_EXT_CANDIDATES) {
         const hit = lookup(`${withoutExt}${ext}`);
         if (hit) return hit;
+      }
+    }
+
+    if (category === "audio") {
+      // 第6回以降の新構成（projects/{id}/voices/*.wav）⇔ 過去回（projects/{id}/*.wav）の相互フォールバック
+      const voicesMatch = normalized.match(/^projects\/([^/]+)\/voices\/([^/]+)$/i);
+      if (voicesMatch) {
+        const legacyHit = lookup(`projects/${voicesMatch[1]}/${voicesMatch[2]}`);
+        if (legacyHit) return legacyHit;
+      }
+      const legacyMatch = normalized.match(
+        /^projects\/([^/]+)\/([^/]+\.(?:wav|mp3|ogg|m4a|aac))$/i
+      );
+      if (legacyMatch) {
+        const voicesHit = lookup(`projects/${legacyMatch[1]}/voices/${legacyMatch[2]}`);
+        if (voicesHit) return voicesHit;
       }
     }
 

@@ -222,7 +222,7 @@ function renderVisualAudioTab(ctx, state) {
           <label for="ed-voice-path">セリフ音声パス（voice_filepath）</label>
           <button type="button" class="btn-chip" data-pick-asset="voice_filepath">ドライブから選択</button>
         </div>
-        <input id="ed-voice-path" type="text" data-field="voice_filepath" value="${escapeHtml(voiceVal)}" placeholder="projects/001/shot_001.wav" />
+        <input id="ed-voice-path" type="text" data-field="voice_filepath" value="${escapeHtml(voiceVal)}" placeholder="projects/006/voices/shot_001.wav" />
         <div class="inline-helper-row">
           <button type="button" class="btn-secondary-sm" id="btn-sync-voice-dur" ${
             state.lastVoiceDurationSec > 0 ? "" : "disabled"

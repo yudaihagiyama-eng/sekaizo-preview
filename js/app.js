@@ -1120,9 +1120,13 @@ function openAssetPickerModal(fieldName, onSelect) {
       .listIndexedPaths(projectId ? `projects/${projectId}/images/` : "")
       .filter((p) => /\.(png|jpe?g|webp)$/i.test(p));
   } else if (fieldName === "voice_filepath") {
-    paths = driveClient
+    const projectVoicePaths = driveClient
       .listIndexedPaths(projectId ? `projects/${projectId}/` : "")
       .filter((p) => /\.(wav|mp3|ogg|m4a)$/i.test(p));
+    const commonVoicePaths = driveClient
+      .listIndexedPaths("assets/common/")
+      .filter((p) => /\.(wav|mp3|ogg|m4a)$/i.test(p));
+    paths = [...projectVoicePaths, ...commonVoicePaths];
   } else if (fieldName === "se_filepath") {
     paths = driveClient
       .listIndexedPaths("assets/se/")
