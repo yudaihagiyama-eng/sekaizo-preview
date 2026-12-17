@@ -15,7 +15,21 @@ const DONUT_DEFAULT_PALETTE = [
   "#FB923C",
 ];
 
-const PEDIGREE_GROUP_COLORS = ["#38BDF8", "#F59E0B", "#EC4899", "#34D399", "#A78BFA"];
+const PEDIGREE_GROUP_PALETTE = [
+  "#38BDF8",
+  "#FB7185",
+  "#FBBF24",
+  "#34D399",
+  "#A78BFA",
+];
+
+// Remotion 本番（DiagramOverlay.tsx）の pedigree_network プロット領域と同一の仮想座標サイズ
+const PEDIGREE_STAGE_MAIN_WIDTH = 1144;
+const PEDIGREE_STAGE_SHORT_WIDTH = 980;
+const PEDIGREE_STAGE_MAIN_HEIGHT = 504;
+const PEDIGREE_STAGE_MAIN_HEIGHT_WITH_CITATION = 452;
+const PEDIGREE_STAGE_SHORT_HEIGHT = 542;
+const PEDIGREE_STAGE_SHORT_HEIGHT_WITH_CITATION = 492;
 
 const DEFAULT_CALLOUT_COORDS = [
   { x: 34, y: 32 },
@@ -141,23 +155,99 @@ export function normalizeChartBars(diagram, activeIndices) {
   return [];
 }
 
+/**
+ * ノードの group 指定から視認性の高いアクセントカラーを決定します。
+ * Remotion 本番（DiagramOverlay.tsx）と同じルールで決定的に割り当てます。
+ */
+function resolvePedigreeGroupAccentColor(group, index) {
+  const g = String(group ?? "").trim().toLowerCase();
+  if (!g) {
+    return PEDIGREE_GROUP_PALETTE[index % PEDIGREE_GROUP_PALETTE.length];
+  }
+  if (/(female|mother|wife|migrant|external|woman|女性|母|外)/.test(g)) {
+    return "#FB7185";
+  }
+  if (/(male|father|husband|local|man|男性|父|内)/.test(g)) {
+    return "#38BDF8";
+  }
+  if (/(child|offspring|daughter|son|core|子|娘|息子)/.test(g)) {
+    return "#FBBF24";
+  }
+  if (/(ancestor|origin|parent|親|祖)/.test(g)) {
+    return "#34D399";
+  }
+
+  let hash = 0;
+  for (let i = 0; i < g.length; i++) {
+    hash = (hash * 31 + g.charCodeAt(i)) % PEDIGREE_GROUP_PALETTE.length;
+  }
+  return PEDIGREE_GROUP_PALETTE[Math.abs(hash) % PEDIGREE_GROUP_PALETTE.length];
+}
+
+/**
+ * ノード数に応じた重複のない2D配置座標（0〜100%）を算出します。
+ * Remotion 本番（DiagramOverlay.tsx）と同一の配置ロジックで、7ノード以上は
+ * 3行（13ノード以上は4行）グリッドへ自動展開して過密・衝突を防ぎます。
+ */
 function computeDefaultPedigreePositions(count) {
+  if (count <= 1) {
+    return [{ x: 50, y: 50 }];
+  }
+  if (count === 2) {
+    return [
+      { x: 20, y: 50 },
+      { x: 80, y: 50 },
+    ];
+  }
+  if (count === 3) {
+    return [
+      { x: 50, y: 20 },
+      { x: 16, y: 80 },
+      { x: 84, y: 80 },
+    ];
+  }
+  if (count === 4) {
+    return [
+      { x: 18, y: 20 },
+      { x: 82, y: 20 },
+      { x: 18, y: 80 },
+      { x: 82, y: 80 },
+    ];
+  }
+  if (count === 5) {
+    return [
+      { x: 26, y: 20 },
+      { x: 74, y: 20 },
+      { x: 12, y: 80 },
+      { x: 50, y: 80 },
+      { x: 88, y: 80 },
+    ];
+  }
+  if (count === 6) {
+    return [
+      { x: 12, y: 20 },
+      { x: 50, y: 20 },
+      { x: 88, y: 20 },
+      { x: 12, y: 80 },
+      { x: 50, y: 80 },
+      { x: 88, y: 80 },
+    ];
+  }
+
+  // 7ノード以上は3行（13ノード以上は4行）へ均等配分し、横方向の過密・ラベル衝突を防ぐ
+  const rowCount = count <= 12 ? 3 : 4;
+  const basePerRow = Math.floor(count / rowCount);
+  const remainder = count % rowCount;
   const positions = [];
-  for (let i = 0; i < count; i++) {
-    if (count === 1) {
-      positions.push({ x: 50, y: 50 });
-    } else if (count === 2) {
-      positions.push({ x: i === 0 ? 28 : 72, y: 50 });
-    } else if (count <= 4) {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      positions.push({ x: col === 0 ? 28 : 72, y: row === 0 ? 30 : 72 });
-    } else {
-      const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
-      positions.push({
-        x: Math.round(50 + Math.cos(angle) * 32),
-        y: Math.round(50 + Math.sin(angle) * 28),
-      });
+
+  for (let row = 0; row < rowCount; row++) {
+    const itemsInRow = basePerRow + (row < remainder ? 1 : 0);
+    const yRatio = row / (rowCount - 1);
+    const y = 14 + yRatio * 72;
+    for (let col = 0; col < itemsInRow; col++) {
+      const xRatio = itemsInRow === 1 ? 0.5 : col / (itemsInRow - 1);
+      const x = itemsInRow === 1 ? 50 : 11 + xRatio * 78;
+      positions.push({ x, y });
     }
   }
   return positions;
@@ -175,7 +265,6 @@ export function normalizePedigreeNodes(diagram) {
     return [];
   }
   const defaults = computeDefaultPedigreePositions(rawList.length);
-  const groupColorMap = new Map();
 
   return rawList.map((raw, idx) => {
     const fallbackPos = defaults[idx] ?? { x: 50, y: 50 };
@@ -184,31 +273,22 @@ export function normalizePedigreeNodes(diagram) {
         id: String(idx),
         label: raw,
         sublabel: "",
+        group: "",
         x: fallbackPos.x,
         y: fallbackPos.y,
-        color: PEDIGREE_GROUP_COLORS[idx % PEDIGREE_GROUP_COLORS.length],
+        color: resolvePedigreeGroupAccentColor("", idx),
       };
     }
 
     const group = String(raw.group ?? "");
-    let color = PEDIGREE_GROUP_COLORS[idx % PEDIGREE_GROUP_COLORS.length];
-    if (group) {
-      if (!groupColorMap.has(group)) {
-        groupColorMap.set(
-          group,
-          PEDIGREE_GROUP_COLORS[groupColorMap.size % PEDIGREE_GROUP_COLORS.length]
-        );
-      }
-      color = groupColorMap.get(group);
-    }
-
+    // 端いっぱいまで活用しつつ異常値のみ防ぐ（最終的な見切れ防止は描画時に仮想ステージ単位で安全クランプ）
     const x =
       typeof raw.x === "number" && !Number.isNaN(raw.x)
-        ? Math.min(86, Math.max(14, raw.x))
+        ? Math.min(92, Math.max(8, raw.x))
         : fallbackPos.x;
     const y =
       typeof raw.y === "number" && !Number.isNaN(raw.y)
-        ? Math.min(82, Math.max(18, raw.y))
+        ? Math.min(90, Math.max(10, raw.y))
         : fallbackPos.y;
 
     return {
@@ -218,9 +298,10 @@ export function normalizePedigreeNodes(diagram) {
           : String(idx),
       label: String(raw.label ?? raw.name ?? `ノード ${idx + 1}`),
       sublabel: String(raw.sublabel ?? raw.role ?? ""),
+      group,
       x,
       y,
-      color,
+      color: resolvePedigreeGroupAccentColor(group, idx),
     };
   });
 }
@@ -264,7 +345,7 @@ export function normalizePedigreeEdges(diagram, nodes) {
     .map((edge) => {
       const fromIndex = resolveRef(edge.from ?? edge.source);
       const toIndex = resolveRef(edge.to ?? edge.target);
-      if (fromIndex < 0 || toIndex < 0) return null;
+      if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return null;
       return {
         fromIndex,
         toIndex,
@@ -273,6 +354,110 @@ export function normalizePedigreeEdges(diagram, nodes) {
       };
     })
     .filter(Boolean);
+}
+
+/**
+ * 日本語全角文字と半角ASCII文字の幅の差を考慮し、文字列の視覚的な文字数を概算します。
+ */
+function estimateVisualCharCount(text) {
+  let count = 0;
+  for (const ch of String(text ?? "")) {
+    count += /[\u0020-\u007E]/.test(ch) ? 0.58 : 1.0;
+  }
+  return count;
+}
+
+/**
+ * Remotion 本番（DiagramOverlay.tsx）と同一の計算式で、仮想ステージ上のノード矩形サイズを決定します。
+ * リンク線の矩形境界交点計算とノード幅比率を本番と一致させるために使用します。
+ */
+function resolvePedigreeNodeBoxSize(node, compactMode, isDense, isVeryDense) {
+  const width = compactMode
+    ? isVeryDense
+      ? 204
+      : isDense
+        ? 224
+        : 284
+    : isVeryDense
+      ? 228
+      : isDense
+        ? 248
+        : 340;
+  const baseHeight = compactMode
+    ? node.sublabel
+      ? isVeryDense
+        ? 82
+        : 92
+      : isVeryDense
+        ? 66
+        : 74
+    : node.sublabel
+      ? isVeryDense
+        ? 76
+        : 84
+      : isVeryDense
+        ? 60
+        : 68;
+
+  const textAreaWidth = compactMode ? width - 88 : width - 86;
+  const labelFontSize = compactMode
+    ? isVeryDense
+      ? 20
+      : isDense
+        ? 23
+        : 26
+    : isVeryDense
+      ? 17
+      : isDense
+        ? 19
+        : 21;
+  const sublabelFontSize = compactMode
+    ? isVeryDense
+      ? 16
+      : 18
+    : isVeryDense
+      ? 14
+      : 15;
+
+  const labelCharsPerLine = Math.max(1, (textAreaWidth * 0.92) / labelFontSize);
+  const labelLines = Math.max(
+    1,
+    Math.ceil(estimateVisualCharCount(node.label) / labelCharsPerLine)
+  );
+
+  let sublabelLines = 0;
+  if (node.sublabel) {
+    const sublabelCharsPerLine = Math.max(1, (textAreaWidth * 0.92) / sublabelFontSize);
+    sublabelLines = Math.max(
+      1,
+      Math.ceil(estimateVisualCharCount(node.sublabel) / sublabelCharsPerLine)
+    );
+  }
+
+  const extraLines = Math.max(0, labelLines - 1) + Math.max(0, sublabelLines - 1);
+  const lineHeightStep = compactMode ? 26 : 22;
+
+  return {
+    width,
+    height: baseHeight + extraLines * lineHeightStep,
+  };
+}
+
+/**
+ * 中心 (cx, cy)・半幅 halfW・半高 halfH の矩形から方向ベクトル (dx, dy) へ伸ばした半直線が
+ * 矩形の外枠と交差する座標を算出します（リンク線が矩形内部を貫通しないように終端を境界上に留めるため）。
+ */
+function computeRectBoundaryPoint(cx, cy, halfW, halfH, dx, dy) {
+  if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) {
+    return { x: cx, y: cy };
+  }
+  const tx = Math.abs(dx) > 0.001 ? halfW / Math.abs(dx) : Number.POSITIVE_INFINITY;
+  const ty = Math.abs(dy) > 0.001 ? halfH / Math.abs(dy) : Number.POSITIVE_INFINITY;
+  const t = Math.min(tx, ty);
+  return {
+    x: cx + dx * t,
+    y: cy + dy * t,
+  };
 }
 
 export function normalizeDonutSegments(diagram, activeIndices) {
@@ -475,6 +660,8 @@ function renderComparisonBody(diagram, compactMode) {
   const data = diagram?.data ?? {};
   const leftLabel = data.left_label ?? "比較対象 A";
   const rightLabel = data.right_label ?? "比較対象 B";
+  const rawCenterLabel = typeof data.center_label === "string" ? data.center_label.trim() : "";
+  const centerLabel = rawCenterLabel.length > 0 ? rawCenterLabel : "⇔";
   const leftItems = Array.isArray(data.left_items) ? data.left_items : [];
   const rightItems = Array.isArray(data.right_items) ? data.right_items : [];
 
@@ -515,7 +702,7 @@ function renderComparisonBody(diagram, compactMode) {
         <div class="diag-comp-header">${escapeHtml(leftLabel)}</div>
         <div class="diag-comp-items">${renderRows(leftItems, "left", isLeftActive)}</div>
       </div>
-      <div class="diag-comp-vs">VS</div>
+      <div class="diag-comp-vs">${escapeHtml(centerLabel)}</div>
       <div class="diag-comp-col is-right ${!isRightActive ? "is-dimmed" : ""}">
         <div class="diag-comp-header">${escapeHtml(rightLabel)}</div>
         <div class="diag-comp-items">${renderRows(rightItems, "right", isRightActive)}</div>
@@ -586,62 +773,201 @@ function renderCardsBody(diagram) {
   `;
 }
 
-function renderPedigreeNetworkBody(diagram) {
+function renderPedigreeNetworkBody(diagram, { compactMode = false, hasCitation = false } = {}) {
   const nodes = normalizePedigreeNodes(diagram);
   if (nodes.length === 0) {
     return `<div class="diag-empty">ノードデータ（nodes）が未設定です</div>`;
   }
   const edges = normalizePedigreeEdges(diagram, nodes);
   const activeIndices = resolveActiveIndices(diagram);
+  const isDense = nodes.length >= 5;
+  const isVeryDense = nodes.length >= 7;
+  const isUltraDense = nodes.length >= 13;
 
-  const edgesSvg = edges
-    .map((edge) => {
-      const from = nodes[edge.fromIndex];
-      const to = nodes[edge.toIndex];
-      const isActive =
-        activeIndices === null ||
-        activeIndices.has(edge.fromIndex) ||
-        activeIndices.has(edge.toIndex);
-      const midX = (from.x + to.x) / 2;
-      const midY = (from.y + to.y) / 2;
+  const stageWidth = compactMode ? PEDIGREE_STAGE_SHORT_WIDTH : PEDIGREE_STAGE_MAIN_WIDTH;
+  const stageHeight = compactMode
+    ? hasCitation
+      ? PEDIGREE_STAGE_SHORT_HEIGHT_WITH_CITATION
+      : PEDIGREE_STAGE_SHORT_HEIGHT
+    : hasCitation
+      ? PEDIGREE_STAGE_MAIN_HEIGHT_WITH_CITATION
+      : PEDIGREE_STAGE_MAIN_HEIGHT;
+
+  const edgePaddingX = 8;
+  const edgePaddingY = 8;
+
+  const nodeLayouts = nodes.map((node, idx) => {
+    const boxSize = resolvePedigreeNodeBoxSize(node, compactMode, isDense, isVeryDense);
+    const isHl = activeIndices !== null && activeIndices.has(idx);
+    const isDim = activeIndices !== null && !isHl;
+    const nodeScale = isHl ? 1.04 : 1;
+    const halfW = (boxSize.width / 2) * nodeScale;
+    const halfH = (boxSize.height / 2) * nodeScale;
+
+    // ステージ端いっぱいまで活用しつつ、ノード矩形がカード枠外へはみ出さないよう仮想ステージ単位で安全クランプする
+    const rawCx = (node.x / 100) * stageWidth;
+    const rawCy = (node.y / 100) * stageHeight;
+    const minCx = Math.min(stageWidth / 2, halfW + edgePaddingX);
+    const maxCx = Math.max(stageWidth / 2, stageWidth - halfW - edgePaddingX);
+    const minCy = Math.min(stageHeight / 2, halfH + edgePaddingY);
+    const maxCy = Math.max(stageHeight / 2, stageHeight - halfH - edgePaddingY);
+    const cx = Math.min(maxCx, Math.max(minCx, rawCx));
+    const cy = Math.min(maxCy, Math.max(minCy, rawCy));
+
+    return {
+      node,
+      idx,
+      boxSize,
+      isHl,
+      isDim,
+      cx,
+      cy,
+      halfW,
+      halfH,
+    };
+  });
+
+  const edgeGeometries = edges.map((edge) => {
+    const fromLayout = nodeLayouts[edge.fromIndex];
+    const toLayout = nodeLayouts[edge.toIndex];
+    const dx = toLayout.cx - fromLayout.cx;
+    const dy = toLayout.cy - fromLayout.cy;
+    const start = computeRectBoundaryPoint(
+      fromLayout.cx,
+      fromLayout.cy,
+      fromLayout.halfW,
+      fromLayout.halfH,
+      dx,
+      dy
+    );
+    const end = computeRectBoundaryPoint(
+      toLayout.cx,
+      toLayout.cy,
+      toLayout.halfW,
+      toLayout.halfH,
+      -dx,
+      -dy
+    );
+    const hasVisibleSpan = (end.x - start.x) * dx + (end.y - start.y) * dy > 0;
+    const midX = (start.x + end.x) / 2;
+    const midY = (start.y + end.y) / 2;
+
+    // 片方のノードのみがハイライト対象のときに無関係な隣接リンクまで強調される誤誘導を防ぐため、
+    // 両端のノードがいずれも activeIndices に含まれる場合のみリンクを強調状態とする
+    const isEdgeConnectedToActive =
+      activeIndices === null
+        ? false
+        : activeIndices.has(edge.fromIndex) && activeIndices.has(edge.toIndex);
+
+    return {
+      edge,
+      start,
+      end,
+      midX,
+      midY,
+      hasVisibleSpan,
+      isEdgeConnectedToActive,
+    };
+  });
+
+  const edgesSvg = edgeGeometries
+    .map(({ edge, start, end, hasVisibleSpan, isEdgeConnectedToActive }) => {
+      if (!hasVisibleSpan) {
+        return "";
+      }
+      const edgeOpacity =
+        activeIndices === null ? 0.85 : isEdgeConnectedToActive ? 1.0 : 0.25;
+      const strokeColor = isEdgeConnectedToActive ? "#FBBF24" : "#60A5FA";
+      const strokeWidth = isEdgeConnectedToActive ? 4.5 : 3;
+      const terminalRadius = isEdgeConnectedToActive ? 5.5 : 4;
       return `
-        <line
-          x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}"
-          stroke="${isActive ? "#38BDF8" : "rgba(148,163,184,0.35)"}"
-          stroke-width="0.9"
-          ${edge.dashed ? 'stroke-dasharray="2.5 2"' : ""}
-        />
-        ${
-          edge.label
-            ? `<text x="${midX}" y="${midY - 1.5}" text-anchor="middle" fill="#FEF08A" font-size="3.4" font-weight="700">${escapeHtml(edge.label)}</text>`
-            : ""
-        }
+        <g opacity="${edgeOpacity}">
+          <line
+            x1="${start.x.toFixed(1)}" y1="${start.y.toFixed(1)}"
+            x2="${end.x.toFixed(1)}" y2="${end.y.toFixed(1)}"
+            stroke="${strokeColor}"
+            stroke-width="${strokeWidth}"
+            stroke-linecap="round"
+            ${edge.dashed ? 'stroke-dasharray="10 7"' : ""}
+          />
+          <circle
+            cx="${start.x.toFixed(1)}" cy="${start.y.toFixed(1)}"
+            r="${terminalRadius}"
+            fill="${strokeColor}"
+            stroke="#090E1C"
+            stroke-width="1.5"
+          />
+          <circle
+            cx="${end.x.toFixed(1)}" cy="${end.y.toFixed(1)}"
+            r="${terminalRadius}"
+            fill="${strokeColor}"
+            stroke="#090E1C"
+            stroke-width="1.5"
+          />
+        </g>
       `;
     })
     .join("");
 
-  const nodesHtml = nodes
-    .map((node, idx) => {
-      const isHl = activeIndices !== null && activeIndices.has(idx);
-      const isDim = activeIndices !== null && !isHl;
+  const edgeLabelsHtml = edgeGeometries
+    .map(({ edge, midX, midY, hasVisibleSpan, isEdgeConnectedToActive }) => {
+      if (!edge.label || !hasVisibleSpan) {
+        return "";
+      }
+      const isEdgeActive = activeIndices === null ? true : isEdgeConnectedToActive;
+      const leftPct = (midX / stageWidth) * 100;
+      const topPct = (midY / stageHeight) * 100;
       return `
         <div
-          class="diag-pedigree-node ${isHl ? "is-highlighted" : ""} ${isDim ? "is-dimmed" : ""}"
-          style="left:${node.x}%;top:${node.y}%;border-color:${node.color};"
+          class="diag-pedigree-edge-label ${isEdgeActive ? "is-active" : "is-dimmed"}"
+          style="left:${leftPct.toFixed(2)}%;top:${topPct.toFixed(2)}%;"
         >
-          <div class="diag-pedigree-label">${escapeHtml(node.label)}</div>
-          ${node.sublabel ? `<div class="diag-pedigree-sub">${escapeHtml(node.sublabel)}</div>` : ""}
+          ${escapeHtml(edge.label)}
         </div>
       `;
     })
     .join("");
 
+  const nodesHtml = nodeLayouts
+    .map(({ node, idx, boxSize, isHl, isDim, cx, cy }) => {
+      const leftPct = (cx / stageWidth) * 100;
+      const topPct = (cy / stageHeight) * 100;
+      const widthPct = (boxSize.width / stageWidth) * 100;
+      const borderColor = isHl
+        ? "#FBBF24"
+        : activeIndices === null
+          ? `${node.color}99`
+          : `${node.color}40`;
+      return `
+        <div
+          class="diag-pedigree-node ${isHl ? "is-highlighted" : ""} ${isDim ? "is-node-dimmed" : ""}"
+          style="left:${leftPct.toFixed(2)}%;top:${topPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;border-color:${borderColor};"
+        >
+          <div class="diag-pedigree-badge" style="background:${node.color};">${idx + 1}</div>
+          <div class="diag-pedigree-text">
+            <div class="diag-pedigree-label">${escapeHtml(node.label)}</div>
+            ${node.sublabel ? `<div class="diag-pedigree-sub">${escapeHtml(node.sublabel)}</div>` : ""}
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  const densityClasses = [
+    isDense ? "is-dense" : "",
+    isVeryDense ? "is-very-dense" : "",
+    isUltraDense ? "is-ultra-dense" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return `
-    <div class="diag-pedigree-canvas">
-      <svg class="diag-pedigree-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+    <div class="diag-pedigree-canvas ${densityClasses}">
+      <svg class="diag-pedigree-svg" viewBox="0 0 ${stageWidth} ${stageHeight}" preserveAspectRatio="none">
         ${edgesSvg}
       </svg>
       ${nodesHtml}
+      ${edgeLabelsHtml}
     </div>
   `;
 }
@@ -826,7 +1152,10 @@ export function renderDiagramHtml(
       bodyHtml = renderCardsBody(diagram);
       break;
     case "pedigree_network":
-      bodyHtml = renderPedigreeNetworkBody(diagram);
+      bodyHtml = renderPedigreeNetworkBody(diagram, {
+        compactMode,
+        hasCitation: Boolean(citationText && String(citationText).trim() !== ""),
+      });
       break;
     case "donut_chart":
       bodyHtml = renderDonutChartBody(diagram);
@@ -841,8 +1170,9 @@ export function renderDiagramHtml(
       bodyHtml = `<div class="diag-empty">未対応の図解タイプ: ${escapeHtml(diagram.type)}</div>`;
   }
 
+  const isPedigree = diagram.type === "pedigree_network";
   return `
-    <div class="diag-overlay-card ${compactMode ? "is-compact" : ""}">
+    <div class="diag-overlay-card ${compactMode ? "is-compact" : ""} ${isPedigree ? "is-pedigree" : ""}">
       <div class="diag-header">
         <div class="diag-title">${escapeHtml(diagram.title || "図解")}</div>
         ${renderConfidenceBadge(diagram.confidence_label)}
