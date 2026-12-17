@@ -993,12 +993,30 @@ body {
   color: #38bdf8;
 }
 
-/* pedigree_network */
+/* pedigree_network（多ノード対応：通常 / 5〜6高密度 / 7〜12超高密度3行 / 13〜4行グリッド） */
+.diag-overlay-card.is-pedigree {
+  padding: 6px 8px;
+  gap: 4px;
+}
+
 .diag-pedigree-canvas {
   position: relative;
   width: 100%;
   height: 100%;
-  min-height: 120px;
+  min-height: 100%;
+  flex-shrink: 0;
+}
+
+.diag-pedigree-canvas.is-dense {
+  min-height: max(100%, 168px);
+}
+
+.diag-pedigree-canvas.is-very-dense {
+  min-height: max(100%, 240px);
+}
+
+.diag-pedigree-canvas.is-ultra-dense {
+  min-height: max(100%, 320px);
 }
 
 .diag-pedigree-svg {
@@ -1006,33 +1024,152 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 2;
 }
 
 .diag-pedigree-node {
   position: absolute;
   transform: translate(-50%, -50%);
-  background: rgba(15, 23, 42, 0.94);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
   border: 1.5px solid;
-  border-radius: 8px;
-  padding: 4px 7px;
-  text-align: center;
-  max-width: 40%;
+  border-radius: 7px;
+  padding: 3px 5px;
+  text-align: left;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
 }
 
 .diag-pedigree-node.is-highlighted {
-  box-shadow: 0 0 10px rgba(251, 191, 36, 0.75);
-  border-color: #fde047 !important;
+  z-index: 6;
+  background: linear-gradient(135deg, #432810 0%, #0f172a 100%);
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.55);
+  border-color: #fbbf24 !important;
+}
+
+.diag-pedigree-node.is-node-dimmed {
+  background: linear-gradient(135deg, #111827 0%, #090e1c 100%);
+}
+
+.diag-pedigree-node.is-node-dimmed .diag-pedigree-badge,
+.diag-pedigree-node.is-node-dimmed .diag-pedigree-text {
+  opacity: 0.36;
+}
+
+.diag-pedigree-badge {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 900;
+  color: #090e1c;
+  flex-shrink: 0;
+}
+
+.diag-pedigree-text {
+  min-width: 0;
+  flex: 1;
 }
 
 .diag-pedigree-label {
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 900;
+  line-height: 1.2;
   color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.diag-pedigree-node.is-highlighted .diag-pedigree-label {
+  color: #fef08a;
 }
 
 .diag-pedigree-sub {
-  font-size: 10px;
+  margin-top: 1px;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1.2;
   color: #cbd5e1;
+  overflow-wrap: anywhere;
+}
+
+.diag-pedigree-edge-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 8;
+  background: rgba(9, 14, 28, 0.96);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+  padding: 1px 5px;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #cbd5e1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.diag-pedigree-edge-label.is-active {
+  border-color: rgba(251, 191, 36, 0.7);
+  color: #fef08a;
+}
+
+.diag-pedigree-canvas.is-dense .diag-pedigree-node {
+  gap: 3px;
+  padding: 2.5px 4px;
+}
+
+.diag-pedigree-canvas.is-dense .diag-pedigree-badge {
+  width: 13px;
+  height: 13px;
+  font-size: 8px;
+}
+
+.diag-pedigree-canvas.is-dense .diag-pedigree-label {
+  font-size: 9.5px;
+}
+
+.diag-pedigree-canvas.is-dense .diag-pedigree-sub {
+  font-size: 8px;
+}
+
+.diag-pedigree-canvas.is-very-dense .diag-pedigree-node {
+  gap: 3px;
+  padding: 2px 3.5px;
+  border-radius: 6px;
+}
+
+.diag-pedigree-canvas.is-very-dense .diag-pedigree-badge {
+  width: 11px;
+  height: 11px;
+  font-size: 7.5px;
+}
+
+.diag-pedigree-canvas.is-very-dense .diag-pedigree-label {
+  font-size: 8.5px;
+}
+
+.diag-pedigree-canvas.is-very-dense .diag-pedigree-sub {
+  font-size: 7.5px;
+}
+
+.diag-pedigree-canvas.is-very-dense .diag-pedigree-edge-label {
+  font-size: 7.5px;
+  padding: 1px 4px;
+}
+
+.diag-pedigree-canvas.is-ultra-dense .diag-pedigree-label {
+  font-size: 8px;
+}
+
+.diag-pedigree-canvas.is-ultra-dense .diag-pedigree-sub {
+  font-size: 7px;
 }
 
 /* donut_chart */
