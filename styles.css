@@ -1400,12 +1400,17 @@ body {
   color: #cbd5e1;
 }
 
-/* ========== コメント欄＋音声・シーン移動パネル ＆ 両端跨ぎキャラ行 ========== */
+/* ========== セリフ欄（全幅）＋ 下部パネル＆両端キャラ行 ========== */
 .control-stage-row {
   width: 100%;
   display: grid;
   align-items: stretch;
-  gap: 5px;
+  gap: 6px 5px;
+}
+
+/* セリフ欄は両端のキャラ表示欄の上段に全幅で配置する */
+.control-stage-row .dialogue-mount {
+  grid-column: 1 / -1;
 }
 
 .control-stage-row.is-main-layout {
@@ -1422,7 +1427,7 @@ body {
 
 @media (min-width: 400px) {
   .control-stage-row {
-    gap: 6px;
+    gap: 8px 6px;
   }
 
   .control-stage-row.is-main-layout {
@@ -1442,14 +1447,6 @@ body {
   .control-stage-row.is-short-layout {
     grid-template-columns: 112px minmax(0, 1fr);
   }
-}
-
-.control-center-col {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
 }
 
 .side-char-slot {
@@ -1486,16 +1483,16 @@ body {
   position: relative;
   width: 100%;
   flex: 1;
-  min-height: 152px;
+  min-height: 82px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   overflow: hidden;
 }
 
-/* 立ち絵の余白を抑えて顔・表情を大きく見せる拡大表示 */
+/* 立ち絵の余白を抑えて顔・表情を見やすく収める */
 .side-char-media .stage-char-img {
-  transform: scale(1.22);
+  transform: scale(1.16);
   transform-origin: bottom center;
 }
 
@@ -1541,34 +1538,93 @@ body {
 
 .audio-bar {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: stretch;
   gap: 4px;
 }
 
 .btn-audio-main {
+  min-width: 0;
   min-height: 36px;
   padding: 4px 6px;
   border-radius: 8px;
   border: 1px solid #34d399;
   background: linear-gradient(135deg, #065f46 0%, #10b981 100%);
   color: #fff;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 900;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.audio-autoplay-toggle {
+  min-height: 36px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.audio-autoplay-toggle input[type="checkbox"] {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent-green);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.audio-autoplay-toggle.is-active {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
 }
 
 .btn-audio-se {
   min-height: 36px;
-  padding: 4px 7px;
+  padding: 4px 6px;
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-card);
   color: var(--text-main);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+}
+
+@media (min-width: 400px) {
+  .btn-audio-main {
+    font-size: 12.5px;
+  }
+
+  .audio-autoplay-toggle {
+    padding: 4px 8px;
+    font-size: 11.5px;
+    gap: 5px;
+  }
+
+  .audio-autoplay-toggle input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+  }
+
+  .btn-audio-se {
+    padding: 4px 7px;
+    font-size: 11.5px;
+  }
 }
 
 .btn-audio-main:disabled,
