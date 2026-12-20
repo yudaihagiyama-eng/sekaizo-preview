@@ -495,7 +495,8 @@ body {
 .stage-top-meta {
   position: relative;
   z-index: 2;
-  min-height: 24px;
+  height: 26px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -534,17 +535,23 @@ body {
   flex-shrink: 0;
 }
 
-/* スライド画像・図解の双方で高さを 16:9 に完全固定し、下部ボタン位置のガタつきを防ぐ */
+/* スライド画像・図解の双方で高さを 16:9 に完全固定し、中身によるサイズ変動を防ぐ */
 .stage-visual-zone {
   position: relative;
   z-index: 2;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: 0;
+  padding-bottom: 56.25%;
+  flex-shrink: 0;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
+}
+
+.stage-visual-zone > .stage-slide-card,
+.stage-visual-zone > .diag-overlay-card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .stage-slide-card {
@@ -592,7 +599,7 @@ body {
   word-break: break-all;
 }
 
-/* ========== 吹き出し（コメント欄） ========== */
+/* ========== 吹き出し（コメント欄・高さ固定） ========== */
 .dialogue-mount {
   width: 100%;
   min-width: 0;
@@ -606,12 +613,17 @@ body {
   margin-top: 10px;
 }
 
+/* セリフ行数の増減で下部操作パネルの位置が上下しないよう高さを完全固定する */
 .stage-balloon {
   position: relative;
+  height: 84px;
   border: 1.5px solid;
   border-radius: 12px;
-  padding: 12px 8px 8px;
+  padding: 12px 10px 8px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .stage-balloon-speaker {
@@ -632,6 +644,10 @@ body {
 }
 
 .stage-balloon-lines {
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -1538,20 +1554,19 @@ body {
 
 .audio-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: stretch;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .btn-audio-main {
+  width: 100%;
   min-width: 0;
   min-height: 36px;
-  padding: 4px 6px;
+  padding: 4px 8px;
   border-radius: 8px;
   border: 1px solid #34d399;
   background: linear-gradient(135deg, #065f46 0%, #10b981 100%);
   color: #fff;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 900;
   cursor: pointer;
   white-space: nowrap;
@@ -1559,19 +1574,26 @@ body {
   text-overflow: ellipsis;
 }
 
+.audio-meta-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px;
+}
+
 .audio-autoplay-toggle {
-  min-height: 36px;
-  padding: 4px 6px;
-  border-radius: 8px;
+  min-height: 28px;
+  padding: 2px 5px;
+  border-radius: 7px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-card);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
@@ -1579,8 +1601,8 @@ body {
 
 .audio-autoplay-toggle input[type="checkbox"] {
   margin: 0;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   accent-color: var(--accent-green);
   cursor: pointer;
   flex-shrink: 0;
@@ -1593,37 +1615,39 @@ body {
 }
 
 .btn-audio-se {
-  min-height: 36px;
-  padding: 4px 6px;
-  border-radius: 8px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border-radius: 7px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-card);
   color: var(--text-main);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
 }
 
 @media (min-width: 400px) {
-  .btn-audio-main {
-    font-size: 12.5px;
+  .audio-meta-bar {
+    gap: 6px;
   }
 
   .audio-autoplay-toggle {
-    padding: 4px 8px;
-    font-size: 11.5px;
+    min-height: 30px;
+    padding: 3px 8px;
+    font-size: 11px;
     gap: 5px;
   }
 
   .audio-autoplay-toggle input[type="checkbox"] {
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
   }
 
   .btn-audio-se {
-    padding: 4px 7px;
-    font-size: 11.5px;
+    min-height: 30px;
+    padding: 3px 8px;
+    font-size: 11px;
   }
 }
 
@@ -1634,10 +1658,11 @@ body {
 }
 
 .voice-time-label {
+  min-width: 0;
   font-size: 10px;
   font-weight: 700;
   color: var(--text-muted);
-  text-align: center;
+  text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20261220-1" />
+    <link rel="stylesheet" href="./styles.css?v=20261220-2" />
     <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
   <body>
@@ -76,6 +76,9 @@
               <button type="button" id="btn-play-voice" class="btn-audio-main" disabled>
                 ▶ 再生
               </button>
+            </div>
+            <div class="audio-meta-bar">
+              <div id="voice-time-label" class="voice-time-label">JSON尺: 0.0s</div>
               <label
                 class="audio-autoplay-toggle"
                 for="chk-auto-play-voice"
@@ -88,7 +91,6 @@
                 🔊 SE
               </button>
             </div>
-            <div id="voice-time-label" class="voice-time-label">JSON尺: 0.0s</div>
             <div class="scene-nav-bar">
               <button type="button" id="btn-prev-scene" class="btn-nav-step" disabled title="前のシーン">
                 ◀
