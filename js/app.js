@@ -35,6 +35,7 @@ const state = {
   sceneIndex: 0,
   activeTab: "basic",
   stageCollapsed: false,
+  autoPlayVoice: false,
   lastVoiceDurationSec: 0,
 };
 
@@ -99,6 +100,8 @@ function cacheDomElements() {
   dom.dialogueMount = document.getElementById("dialogue-mount");
   dom.controlDock = document.getElementById("control-dock");
   dom.btnPlayVoice = document.getElementById("btn-play-voice");
+  dom.chkAutoPlayVoice = document.getElementById("chk-auto-play-voice");
+  dom.autoPlayToggle = dom.chkAutoPlayVoice?.closest(".audio-autoplay-toggle") ?? null;
   dom.btnPlaySe = document.getElementById("btn-play-se");
   dom.voiceTimeLabel = document.getElementById("voice-time-label");
   dom.btnPrevScene = document.getElementById("btn-prev-scene");
@@ -213,6 +216,12 @@ function updateAudioBarUI() {
   if (dom.btnPlayVoice) {
     dom.btnPlayVoice.textContent = isPlaying ? "■ 停止" : "▶ 再生";
     dom.btnPlayVoice.disabled = !voice;
+  }
+  if (dom.chkAutoPlayVoice) {
+    dom.chkAutoPlayVoice.checked = state.autoPlayVoice;
+  }
+  if (dom.autoPlayToggle) {
+    dom.autoPlayToggle.classList.toggle("is-active", state.autoPlayVoice);
   }
   if (dom.btnPlaySe) {
     dom.btnPlaySe.disabled = !se;
@@ -464,6 +473,11 @@ function moveToScene(newIndex) {
   state.sceneIndex = clamped;
   state.lastVoiceDurationSec = 0;
   renderAll({ refreshStage: true, refreshEditor: true });
+
+  // 自動再生がオンのときのみ、切替先シーンの音声を1回再生する
+  if (state.autoPlayVoice) {
+    void playCurrentVoice({ isAuto: true });
+  }
 }
 
 function switchMode(newMode) {
@@ -475,39 +489,64 @@ function switchMode(newMode) {
   renderAll({ refreshStage: true, refreshEditor: true });
 }
 
-async function handlePlayVoice() {
-  if (!voiceAudio.paused && !voiceAudio.ended) {
+/**
+ * 現在シーンの音声を1回再生します。
+ * 手動クリック時は再生中なら停止トグルとして動作し、自動再生時は未設定・未接続を静かにスキップします。
+ */
+async function playCurrentVoice({ isAuto = false } = {}) {
+  if (!isAuto && !voiceAudio.paused && !voiceAudio.ended) {
     stopAllAudio();
     return;
   }
 
   const { voice } = getCurrentAudioPaths();
   if (!voice) {
-    showToast("音声パス（voice_filepath）が未設定です。", "warn");
+    if (!isAuto) {
+      showToast("音声パス（voice_filepath）が未設定です。", "warn");
+    }
     return;
   }
   if (state.dataSource !== "drive" || !driveClient.isAuthenticated()) {
-    showToast("音声再生にはGoogleドライブ接続が必要です。", "warn");
+    if (!isAuto) {
+      showToast("音声再生にはGoogleドライブ接続が必要です。", "warn");
+    }
     return;
   }
 
   const reqId = ++voicePlayRequestId;
-  dom.btnPlayVoice.textContent = "読込中...";
+  if (dom.btnPlayVoice) {
+    dom.btnPlayVoice.textContent = "読込中...";
+  }
   try {
     const url = await driveClient.fetchAssetBlobUrl(voice, "audio");
     if (reqId !== voicePlayRequestId) return;
     if (!url) {
-      showToast(`音声ファイルが見つかりません: ${voice}`, "error");
+      if (!isAuto) {
+        showToast(`音声ファイルが見つかりません: ${voice}`, "error");
+      }
       updateAudioBarUI();
       return;
     }
+    voiceAudio.loop = false;
+    voiceAudio.currentTime = 0;
     voiceAudio.src = url;
     await voiceAudio.play();
     updateAudioBarUI();
   } catch (err) {
+    // 連続切替などで破棄されたリクエストの例外は無視する
+    if (reqId !== voicePlayRequestId) return;
+    if (isAuto && err?.name === "NotAllowedError") {
+      showToast("ブラウザの制限で自動再生できませんでした。一度再生ボタンを押してください。", "warn");
+      updateAudioBarUI();
+      return;
+    }
     handleApiError(err, "音声の再生に失敗しました");
     updateAudioBarUI();
   }
+}
+
+async function handlePlayVoice() {
+  await playCurrentVoice({ isAuto: false });
 }
 
 async function handlePlaySe() {
@@ -1283,6 +1322,10 @@ function bindGlobalEvents() {
   });
 
   dom.btnPlayVoice?.addEventListener("click", () => void handlePlayVoice());
+  dom.chkAutoPlayVoice?.addEventListener("change", () => {
+    state.autoPlayVoice = Boolean(dom.chkAutoPlayVoice.checked);
+    updateAudioBarUI();
+  });
   dom.btnPlaySe?.addEventListener("click", () => void handlePlaySe());
   dom.btnPrevScene?.addEventListener("click", () => moveToScene(state.sceneIndex - 1));
   dom.btnNextScene?.addEventListener("click", () => moveToScene(state.sceneIndex + 1));
